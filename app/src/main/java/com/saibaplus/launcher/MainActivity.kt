@@ -27,7 +27,11 @@ class MainActivity : AppCompatActivity() {
 
         val btnSettings = findViewById<TextView>(R.id.btnSettings)
         btnSettings.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_SETTINGS))
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
 
         val recyclerApps = findViewById<RecyclerView>(R.id.recyclerApps)
@@ -35,9 +39,13 @@ class MainActivity : AppCompatActivity() {
 
         val apps = loadInstalledApps()
         recyclerApps.adapter = AppAdapter(apps) { app ->
-            val launchIntent = packageManager.getLeanbackLaunchIntentForPackage(app.packageName)
-                ?: packageManager.getLaunchIntentForPackage(app.packageName)
-            launchIntent?.let { startActivity(it) }
+            try {
+                val launchIntent = packageManager.getLeanbackLaunchIntentForPackage(app.packageName)
+                    ?: packageManager.getLaunchIntentForPackage(app.packageName)
+                launchIntent?.let { startActivity(it) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
@@ -45,24 +53,25 @@ class MainActivity : AppCompatActivity() {
         val pm = packageManager
         val appMap = mutableMapOf<String, AppInfo>()
 
-        val leanbackIntent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
-        }
-        val standardIntent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-        }
+        val intents = listOf(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        )
 
-        val resolveList = pm.queryIntentActivities(leanbackIntent, 0) +
-                pm.queryIntentActivities(standardIntent, 0)
-
-        for (info in resolveList) {
-            val pkg = info.activityInfo.packageName
-            if (pkg != packageName && !appMap.containsKey(pkg)) {
-                appMap[pkg] = AppInfo(
-                    label = info.loadLabel(pm).toString(),
-                    packageName = pkg,
-                    icon = info.loadIcon(pm)
-                )
+        for (intent in intents) {
+            val resolveList = pm.queryIntentActivities(intent, 0)
+            for (info in resolveList) {
+                try {
+                    val pkg = info.activityInfo.packageName
+                    if (pkg != packageName && !appMap.containsKey(pkg)) {
+                        appMap[pkg] = AppInfo(
+                            label = info.loadLabel(pm).toString(),
+                            packageName = pkg,
+                            icon = info.loadIcon(pm)
+                        )
+                    }
+                } catch (_: Exception) {
+                }
             }
         }
         return appMap.values.sortedBy { it.label.lowercase() }
