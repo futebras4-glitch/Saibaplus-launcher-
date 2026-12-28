@@ -258,4 +258,17 @@ class MainActivity : AppCompatActivity() {
                 holder.icon.visibility = View.VISIBLE
                 holder.icon.setImageDrawable(app.icon)
             }
+            holder.itemView.setOnClickListener { onAppClick(app) }
+            holder.itemView.setOnFocusChangeListener { v, hasFocus ->
+                val scale = if (hasFocus) 1.08f else 1.0f
+                v.animate().scaleX(scale).scaleY(scale).setDuration(140).start()
+                if (hasFocus) {
+                    onAppFocused(app)
+                }
+            }
+        }
+
+        override fun getItemCount() = apps.size
+    }
+}
 
