@@ -81,10 +81,9 @@ class MainActivity : AppCompatActivity() {
         )
 
         for ((tabView, tabKey) in tabs) {
-            setupTabFocusColors(tabView)
             tabView.setOnClickListener { selectTab(tabKey) }
-            tabView.setOnFocusChangeListener { v, hasFocus ->
-                (v as TextView).setTextColor(if (hasFocus) Color.BLACK else Color.WHITE)
+            tabView.setOnFocusChangeListener { _, hasFocus ->
+                tabView.setTextColor(if (hasFocus) Color.BLACK else Color.WHITE)
                 if (hasFocus) {
                     selectTab(tabKey)
                 }
@@ -93,8 +92,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTabFocusColors(view: TextView) {
-        view.setOnFocusChangeListener { v, hasFocus ->
-            (v as TextView).setTextColor(if (hasFocus) Color.BLACK else Color.WHITE)
+        view.setOnFocusChangeListener { _, hasFocus ->
+            view.setTextColor(if (hasFocus) Color.BLACK else Color.WHITE)
         }
     }
 
@@ -107,7 +106,7 @@ class MainActivity : AppCompatActivity() {
 
         when (tab) {
             "HOME" -> {
-                heroAmbientBg.setBackgroundColor(Color.parseColor("#1A2B4C"))
+                heroAmbientBg.setBackgroundColor(Color.parseColor("#1A264C"))
                 heroBadge.text = "INÍCIO • SAIBAPLUS TV"
                 heroTitle.text = "Entretenimento & Streaming"
                 heroSubtitle.text = "Acesso rápido e leve aos seus principais aplicativos na TV."
@@ -223,7 +222,7 @@ class MainActivity : AppCompatActivity() {
                     isFootballOrMedia = isSports
                 )
             }
-        }.
+        }
 
         return appMap.values.sortedBy { it.label.lowercase() }
     }
@@ -256,20 +255,3 @@ class MainActivity : AppCompatActivity() {
                 holder.banner.setImageDrawable(app.banner)
             } else {
                 holder.banner.visibility = View.GONE
-                holder.icon.visibility = View.VISIBLE
-                holder.icon.setImageDrawable(app.icon)
-            }
-
-            holder.itemView.setOnClickListener { onAppClick(app) }
-            holder.itemView.setOnFocusChangeListener { v, hasFocus ->
-                val scale = if (hasFocus) 1.08f else 1.0f
-                v.animate().scaleX(scale).scaleY(scale).setDuration(140).start()
-                if (hasFocus) {
-                    onAppFocused(app)
-                }
-            }
-        }
-
-        override fun getItemCount() = apps.size
-    }
-}
