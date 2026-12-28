@@ -1,7 +1,10 @@
 package com.saibaplus.launcher
 
+import android.app.ActivityManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -12,6 +15,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -57,6 +61,12 @@ class MainActivity : AppCompatActivity() {
         tabFootball = findViewById(R.id.tabFootball)
         tabGames = findViewById(R.id.tabGames)
         tabApps = findViewById(R.id.tabApps)
+
+        val btnCleanRam = findViewById<TextView>(R.id.btnCleanRam)
+        setupTabFocusColors(btnCleanRam)
+        btnCleanRam.setOnClickListener {
+            optimizeRam()
+        }
 
         val btnSettings = findViewById<TextView>(R.id.btnSettings)
         btnSettings.setOnClickListener {
@@ -141,6 +151,46 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+    private fun optimizeRam() {
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memBefore = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memBefore)
+
+        val runningApps = activityManager.runningAppProcesses
+        if (runningApps != null) {
+            for (processInfo in runningApps) {
+                for (pkg in processInfo.pkgList) {
+                    if (pkg != packageName) {
+                        activityManager.killBackgroundProcesses(pkg)
+                    }
+                }
+            }
+        }
+
+        for (app in allApps) {
+            if (app.packageName != packageName) {
+                activityManager.killBackgroundProcesses(app.packageName)
+            }
+        }
+
+        val memAfter = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memAfter)
+
+        val freedBytes = (memAfter.availMem - memBefore.availMem).coerceAtLeast(0L)
+        val freedMb = freedBytes / (1024 * 1024)
+        val availMb = memAfter.availMem / (1024 * 1024)
+
+        heroAmbientBg.setBackgroundColor(Color.parseColor("#0D3B4C"))
+        heroBadge.text = "OTIMIZAÇÃO CONCLUÍDA • RAM LIVRE: ${availMb} MB"
+        heroTitle.text = "Memória RAM Otimizada!"
+        heroSubtitle.text = if (freedMb > 0) {
+            "${freedMb} MB liberados com sucesso. Sistema mais rápido para streaming e jogos."
+        } else {
+            "Processos em segundo plano encerrados. ${availMb} MB disponíveis agora."
+        }
+
+        Toast.makeText(this, "RAM otimizada! Livre: ${availMb} MB", Toast.LENGTH_SHORT).show()
+    }
 
     private fun updateGrid(list: List<AppInfo>) {
         recyclerApps.adapter = AppAdapter(
@@ -180,7 +230,16 @@ class MainActivity : AppCompatActivity() {
         )
 
         for (intent in intents) {
-            val resolveInfos = pm.queryIntentActivities(intent, 0)
+            val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(
+                    intent,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(intent, 0)
+            }
+
             for (ri in resolveInfos) {
                 val pkg = ri.activityInfo.packageName
                 if (pkg == packageName || appMap.containsKey(pkg)) continue
@@ -194,7 +253,12 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val appInfo = try {
-                    pm.getApplicationInfo(pkg, 0)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0L))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        pm.getApplicationInfo(pkg, 0)
+                    }
                 } catch (e: Exception) {
                     null
                 }
@@ -249,7 +313,7 @@ class MainActivity : AppCompatActivity() {
             val app = apps[position]
             holder.name.text = app.label
 
-                        if (app.banner != null) {
+            if (app.banner != null) {
                 holder.banner.visibility = View.VISIBLE
                 holder.icon.visibility = View.GONE
                 holder.banner.setImageDrawable(app.banner)
@@ -258,6 +322,7 @@ class MainActivity : AppCompatActivity() {
                 holder.icon.visibility = View.VISIBLE
                 holder.icon.setImageDrawable(app.icon)
             }
+
             holder.itemView.setOnClickListener { onAppClick(app) }
             holder.itemView.setOnFocusChangeListener { v, hasFocus ->
                 val scale = if (hasFocus) 1.08f else 1.0f
@@ -271,4 +336,3 @@ class MainActivity : AppCompatActivity() {
         override fun getItemCount() = apps.size
     }
 }
-
