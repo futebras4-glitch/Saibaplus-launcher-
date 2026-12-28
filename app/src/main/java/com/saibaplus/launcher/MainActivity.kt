@@ -113,15 +113,35 @@ class MainActivity : AppCompatActivity() {
         tabFootball.isSelected = (tab == "FOOTBALL")
         tabGames.isSelected = (tab == "GAMES")
         tabApps.isSelected = (tab == "APPS")
-
-        when (tab) {
             "HOME" -> {
                 heroAmbientBg.setBackgroundColor(Color.parseColor("#1A264C"))
                 heroBadge.text = "INÍCIO • SAIBAPLUS TV"
                 heroTitle.text = "Entretenimento & Streaming"
                 heroSubtitle.text = "Acesso rápido e leve aos seus principais aplicativos na TV."
-                sectionTitle.text = "Aplicativos em Destaque"
-                updateGrid(allApps)
+                sectionTitle.text = "Aplicativos Principais"
+
+                val systemJunkKeywords = listOf(
+                    "quick panel", "t-exhibition", "t-solo", "passive",
+                    "user center", "tcl channel", "demo", "manual"
+                )
+                val priorityOrder = listOf(
+                    "nuvio", "stremio", "youtube", "globoplay", "premiere",
+                    "prime", "netflix", "disney", "max", "star", "spotify"
+                )
+
+                val cleanHomeApps = allApps
+                    .filterNot { app ->
+                        val name = (app.label + app.packageName).lowercase()
+                        systemJunkKeywords.any { name.contains(it) }
+                    }
+                    .sortedBy { app ->
+                        val name = (app.label + app.packageName).lowercase()
+                        val index = priorityOrder.indexOfFirst { name.contains(it) }
+                        if (index != -1) index else 999
+                    }
+
+                updateGrid(if (cleanHomeApps.isNotEmpty()) cleanHomeApps else allApps)
+        
             }
             "FOOTBALL" -> {
                 heroAmbientBg.setBackgroundColor(Color.parseColor("#0F3D24"))
@@ -141,7 +161,9 @@ class MainActivity : AppCompatActivity() {
                 val gameApps = allApps.filter { it.isGame }
                 updateGrid(if (gameApps.isNotEmpty()) gameApps else allApps)
             }
-            "APPS" -> {
+
+                            "APPS" -> {
+
                 heroAmbientBg.setBackgroundColor(Color.parseColor("#1E2430"))
                 heroBadge.text = "BIBLIOTECA COMPLETA"
                 heroTitle.text = "Todos os Aplicativos"
