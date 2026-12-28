@@ -249,9 +249,13 @@ class MainActivity : AppCompatActivity() {
             val app = apps[position]
             holder.name.text = app.label
 
-            if (app.banner != null) {
+                        if (app.banner != null) {
                 holder.banner.visibility = View.VISIBLE
                 holder.icon.visibility = View.GONE
                 holder.banner.setImageDrawable(app.banner)
             } else {
                 holder.banner.visibility = View.GONE
+                holder.icon.visibility = View.VISIBLE
+                holder.icon.setImageDrawable(app.icon)
+            }
+
