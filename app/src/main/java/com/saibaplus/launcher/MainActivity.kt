@@ -113,6 +113,8 @@ class MainActivity : AppCompatActivity() {
         tabFootball.isSelected = (tab == "FOOTBALL")
         tabGames.isSelected = (tab == "GAMES")
         tabApps.isSelected = (tab == "APPS")
+        when (tab) {
+
             "HOME" -> {
                 heroAmbientBg.setBackgroundColor(Color.parseColor("#1A264C"))
                 heroBadge.text = "INÍCIO • SAIBAPLUS TV"
