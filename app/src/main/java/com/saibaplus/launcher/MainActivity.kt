@@ -1,7 +1,10 @@
 package com.saibaplus.launcher
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Color
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
@@ -10,101 +13,263 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
 data class AppInfo(
     val label: String,
     val packageName: String,
-    val icon: Drawable
+    val icon: Drawable,
+    val banner: Drawable?,
+    val isGame: Boolean,
+    val isFootballOrMedia: Boolean
 )
 
 class MainActivity : AppCompatActivity() {
+
+    private lateinit var recyclerApps: RecyclerView
+    private lateinit var heroAmbientBg: View
+    private lateinit var heroBadge: TextView
+    private lateinit var heroTitle: TextView
+    private lateinit var heroSubtitle: TextView
+    private lateinit var sectionTitle: TextView
+
+    private lateinit var tabHome: TextView
+    private lateinit var tabFootball: TextView
+    private lateinit var tabGames: TextView
+    private lateinit var tabApps: TextView
+
+    private var allApps: List<AppInfo> = emptyList()
+    private var currentTab = "HOME"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        recyclerApps = findViewById(R.id.recyclerApps)
+        heroAmbientBg = findViewById(R.id.heroAmbientBg)
+        heroBadge = findViewById(R.id.heroBadge)
+        heroTitle = findViewById(R.id.heroTitle)
+        heroSubtitle = findViewById(R.id.heroSubtitle)
+        sectionTitle = findViewById(R.id.sectionTitle)
+
+        tabHome = findViewById(R.id.tabHome)
+        tabFootball = findViewById(R.id.tabFootball)
+        tabGames = findViewById(R.id.tabGames)
+        tabApps = findViewById(R.id.tabApps)
+
         val btnSettings = findViewById<TextView>(R.id.btnSettings)
         btnSettings.setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_SETTINGS))
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+            startActivity(Intent(Settings.ACTION_SETTINGS))
         }
+        setupTabFocusColors(btnSettings)
 
-        val recyclerApps = findViewById<RecyclerView>(R.id.recyclerApps)
-        recyclerApps.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        recyclerApps.layoutManager = GridLayoutManager(this, 4)
 
-        val apps = loadInstalledApps()
-        recyclerApps.adapter = AppAdapter(apps) { app ->
-            try {
-                val launchIntent = packageManager.getLeanbackLaunchIntentForPackage(app.packageName)
-                    ?: packageManager.getLaunchIntentForPackage(app.packageName)
-                launchIntent?.let { startActivity(it) }
-            } catch (e: Exception) {
-                e.printStackTrace()
+        allApps = loadInstalledApps()
+        setupTabs()
+        selectTab("HOME")
+        tabHome.requestFocus()
+    }
+
+    private fun setupTabs() {
+        val tabs = listOf(
+            tabHome to "HOME",
+            tabFootball to "FOOTBALL",
+            tabGames to "GAMES",
+            tabApps to "APPS"
+        )
+
+        for ((tabView, tabKey) in tabs) {
+            setupTabFocusColors(tabView)
+            tabView.setOnClickListener { selectTab(tabKey) }
+            tabView.setOnFocusChangeListener { v, hasFocus ->
+                (v as TextView).setTextColor(if (hasFocus) Color.BLACK else Color.WHITE)
+                if (hasFocus) {
+                    selectTab(tabKey)
+                }
             }
         }
     }
 
+    private fun setupTabFocusColors(view: TextView) {
+        view.setOnFocusChangeListener { v, hasFocus ->
+            (v as TextView).setTextColor(if (hasFocus) Color.BLACK else Color.WHITE)
+        }
+    }
+
+    private fun selectTab(tab: String) {
+        currentTab = tab
+        tabHome.isSelected = (tab == "HOME")
+        tabFootball.isSelected = (tab == "FOOTBALL")
+        tabGames.isSelected = (tab == "GAMES")
+        tabApps.isSelected = (tab == "APPS")
+
+        when (tab) {
+            "HOME" -> {
+                heroAmbientBg.setBackgroundColor(Color.parseColor("#1A2B4C"))
+                heroBadge.text = "INÍCIO • SAIBAPLUS TV"
+                heroTitle.text = "Entretenimento & Streaming"
+                heroSubtitle.text = "Acesso rápido e leve aos seus principais aplicativos na TV."
+                sectionTitle.text = "Aplicativos em Destaque"
+                updateGrid(allApps)
+            }
+            "FOOTBALL" -> {
+                heroAmbientBg.setBackgroundColor(Color.parseColor("#0F3D24"))
+                heroBadge.text = "ARENA FUTEBOL • AO VIVO"
+                heroTitle.text = "Transmissões & Esportes"
+                heroSubtitle.text = "Abra rapidamente YouTube, Globoplay, Premiere, Star+, Stremio, Nuvio e apps de esportes."
+                sectionTitle.text = "Apps de Futebol & Transmissão"
+                val sportsApps = allApps.filter { it.isFootballOrMedia }
+                updateGrid(if (sportsApps.isNotEmpty()) sportsApps else allApps)
+            }
+            "GAMES" -> {
+                heroAmbientBg.setBackgroundColor(Color.parseColor("#2B194D"))
+                heroBadge.text = "MODO JOGO • ANDROID TV"
+                heroTitle.text = "Central de Jogos"
+                heroSubtitle.text = "Todos os seus jogos e emuladores instalados reunidos em um só lugar."
+                sectionTitle.text = "Jogos Instalados"
+                val gameApps = allApps.filter { it.isGame }
+                updateGrid(if (gameApps.isNotEmpty()) gameApps else allApps)
+            }
+            "APPS" -> {
+                heroAmbientBg.setBackgroundColor(Color.parseColor("#1E2430"))
+                heroBadge.text = "BIBLIOTECA COMPLETA"
+                heroTitle.text = "Todos os Aplicativos"
+                heroSubtitle.text = "Lista completa dos aplicativos instalados na sua televisão."
+                sectionTitle.text = "Todos os Apps (${allApps.size})"
+                updateGrid(allApps)
+            }
+        }
+    }
+
+    private fun updateGrid(list: List<AppInfo>) {
+        recyclerApps.adapter = AppAdapter(
+            apps = list,
+            onAppClick = { app ->
+                val launchIntent = packageManager.getLeanbackLaunchIntentForPackage(app.packageName)
+                    ?: packageManager.getLaunchIntentForPackage(app.packageName)
+                if (launchIntent != null) {
+                    startActivity(launchIntent)
+                }
+            },
+            onAppFocused = { app ->
+                heroTitle.text = app.label
+                heroSubtitle.text = "Pressione OK no controle remoto para abrir ${app.label}."
+            }
+        )
+    }
+
     private fun loadInstalledApps(): List<AppInfo> {
         val pm = packageManager
-        val appMap = mutableMapOf<String, AppInfo>()
+        val appMap = linkedMapOf<String, AppInfo>()
 
         val intents = listOf(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         )
 
+        val sportsKeywords = listOf(
+            "youtube", "globo", "premiere", "star", "espn", "disney", "paramount",
+            "max", "hbo", "prime", "netflix", "stremio", "nuvio", "iptv", "pluto",
+            "tnt", "caze", "sport", "futebol", "dazn", "onefootball"
+        )
+
+        val gameKeywords = listOf(
+            "game", "jogo", "efootball", "pes", "fifa", "retroarch", "ppsspp",
+            "dolphin", "xbox", "geforce", "steam", "asphalt", "beach", "mario"
+        )
+
         for (intent in intents) {
-            val resolveList = pm.queryIntentActivities(intent, 0)
-            for (info in resolveList) {
-                try {
-                    val pkg = info.activityInfo.packageName
-                    if (pkg != packageName && !appMap.containsKey(pkg)) {
-                        appMap[pkg] = AppInfo(
-                            label = info.loadLabel(pm).toString(),
-                            packageName = pkg,
-                            icon = info.loadIcon(pm)
-                        )
-                    }
-                } catch (_: Exception) {
+            val resolveInfos = pm.queryIntentActivities(intent, 0)
+            for (ri in resolveInfos) {
+                val pkg = ri.activityInfo.packageName
+                if (pkg == packageName || appMap.containsKey(pkg)) continue
+
+                val label = ri.loadLabel(pm).toString()
+                val icon = ri.loadIcon(pm)
+                val banner = try {
+                    ri.activityInfo.loadBanner(pm) ?: pm.getApplicationBanner(pkg)
+                } catch (e: Exception) {
+                    null
+                }
+
+                val appInfo = try {
+                    pm.getApplicationInfo(pkg, 0)
+                } catch (e: Exception) {
+                    null
+                }
+
+                val isSystemGame = if (appInfo != null) {
+                    @Suppress("DEPRECATION")
+                    val flagGame = (appInfo.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+                    val catGame = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                            appInfo.category == ApplicationInfo.CATEGORY_GAME
+                    flagGame || catGame
+                } else {
+                    false
+                }
+
+                val lowerName = (label + pkg).lowercase()
+                val isGame = isSystemGame || gameKeywords.any { lowerName.contains(it) }
+                val isSports = sportsKeywords.any { lowerName.contains(it) }
+
+                appMap[pkg] = AppInfo(
+                    label = label,
+                    packageName = pkg,
+                    icon = icon,
+                    banner = banner,
+                    isGame = isGame,
+                    isFootballOrMedia = isSports
+                )
+            }
+        }.
+
+        return appMap.values.sortedBy { it.label.lowercase() }
+    }
+
+    class AppAdapter(
+        private val apps: List<AppInfo>,
+        private val onAppClick: (AppInfo) -> Unit,
+        private val onAppFocused: (AppInfo) -> Unit
+    ) : RecyclerView.Adapter<AppAdapter.ViewHolder>() {
+
+        class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val banner: ImageView = view.findViewById(R.id.appBanner)
+            val icon: ImageView = view.findViewById(R.id.appIcon)
+            val name: TextView = view.findViewById(R.id.appName)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+            val view = LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_app, parent, false)
+            return ViewHolder(view)
+        }
+
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            val app = apps[position]
+            holder.name.text = app.label
+
+            if (app.banner != null) {
+                holder.banner.visibility = View.VISIBLE
+                holder.icon.visibility = View.GONE
+                holder.banner.setImageDrawable(app.banner)
+            } else {
+                holder.banner.visibility = View.GONE
+                holder.icon.visibility = View.VISIBLE
+                holder.icon.setImageDrawable(app.icon)
+            }
+
+            holder.itemView.setOnClickListener { onAppClick(app) }
+            holder.itemView.setOnFocusChangeListener { v, hasFocus ->
+                val scale = if (hasFocus) 1.08f else 1.0f
+                v.animate().scaleX(scale).scaleY(scale).setDuration(140).start()
+                if (hasFocus) {
+                    onAppFocused(app)
                 }
             }
         }
-        return appMap.values.sortedBy { it.label.lowercase() }
+
+        override fun getItemCount() = apps.size
     }
-}
-
-class AppAdapter(
-    private val apps: List<AppInfo>,
-    private val onClick: (AppInfo) -> Unit
-) : RecyclerView.Adapter<AppAdapter.AppViewHolder>() {
-
-    class AppViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val icon: ImageView = view.findViewById(R.id.appIcon)
-        val name: TextView = view.findViewById(R.id.appName)
-    }
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AppViewHolder {
-        val view = LayoutInflater.from(parent.context).inflate(R.layout.item_app, parent, false)
-        return AppViewHolder(view)
-    }
-
-    override fun onBindViewHolder(holder: AppViewHolder, position: Int) {
-        val app = apps[position]
-        holder.name.text = app.label
-        holder.icon.setImageDrawable(app.icon)
-
-        holder.itemView.setOnFocusChangeListener { v, hasFocus ->
-            val scale = if (hasFocus) 1.08f else 1.0f
-            v.animate().scaleX(scale).scaleY(scale).setDuration(120).start()
-        }
-
-        holder.itemView.setOnClickListener { onClick(app) }
-    }
-
-    override fun getItemCount() = apps.size
 }
