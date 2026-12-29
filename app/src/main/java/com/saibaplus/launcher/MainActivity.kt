@@ -252,3 +252,203 @@ class MainActivity : AppCompatActivity() {
         )
 
         for (intent in intents) {
+
+                        val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(
+                    intent,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(intent, 0)
+            }
+
+            for (ri in resolveInfos) {
+                val pkg = ri.activityInfo.packageName
+                if (pkg == packageName || appMap.containsKey(pkg)) continue
+
+                val label = ri.loadLabel(pm).toString()
+                val icon = ri.loadIcon(pm)
+                val banner = try {
+                    ri.activityInfo.loadBanner(pm) ?: pm.getApplicationBanner(pkg)
+                } catch (e: Exception) {
+                    null
+                }
+
+                val appInfo = try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0L))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        pm.getApplicationInfo(pkg, 0)
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+
+                val isSystemGame = if (appInfo != null) {
+                    @Suppress("DEPRECATION")
+                    val flagGame = (appInfo.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+                    val catGame = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                            appInfo.category == ApplicationInfo.CATEGORY_GAME
+                    flagGame || catGame
+                } else {
+                    false
+                }
+
+                val lowerName = (label + pkg).lowercase()
+                val isGame = isSystemGame || gameKeywords.any { lowerName.contains(it) }
+                val isSports = sportsKeywords.any { lowerName.contains(it) }
+
+                appMap[pkg] = AppInfo(
+                    label = label,
+                    packageName = pkg,
+                    icon = icon,
+                    banner = banner,
+                    isGame = isGame,
+                    isFootballOrMedia = isSports
+                )
+            }
+        }
+
+        return appMap.values.sortedBy { it.label.lowercase() }
+    }
+
+    class AppAdapter(
+        private val apps: List<AppInfo>,
+        private val onAppClick: (AppInfo) -> Unit,
+        private val onAppFocused: (AppInfo) -> Unit
+    ) : RecyclerView.Adapter<AppAdapter.ViewHolder>() {
+
+        class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val banner: ImageView = view.findViewById(R.id.appBanner)
+            val icon: ImageView = view.findViewById(R.id.appIcon)
+            val name: TextView = view.findViewById(R.id.appName)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+            val view = LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_app, parent, false)
+            return ViewHolder(view)
+        }
+
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            val app = apps[position]
+            holder.name.text = app.label
+
+            holder.banner.visibility = View.GONE
+            holder.icon.visibility = View.VISIBLE
+            holder.icon.setImageDrawable(app.icon)
+
+            holder.itemView.setOnClickListener { onAppClick(app) }
+            holder.itemView.setOnFocusChangeListener { v, hasFocus ->
+                val scale = if (hasFocus) 1.12f else 1.0f
+                v.animate().scaleX(scale).scaleY(scale).setDuration(140).start()
+                if (hasFocus) {
+                    onAppFocused(app)
+                }
+            }
+        }
+
+        override fun getItemCount() = apps.size
+    }
+}kotlin
+            val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(
+                    intent,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(intent, 0)
+            }
+
+            for (ri in resolveInfos) {
+                val pkg = ri.activityInfo.packageName
+                if (pkg == packageName || appMap.containsKey(pkg)) continue
+
+                val label = ri.loadLabel(pm).toString()
+                val icon = ri.loadIcon(pm)
+                val banner = try {
+                    ri.activityInfo.loadBanner(pm) ?: pm.getApplicationBanner(pkg)
+                } catch (e: Exception) {
+                    null
+                }
+
+                val appInfo = try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0L))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        pm.getApplicationInfo(pkg, 0)
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+
+                val isSystemGame = if (appInfo != null) {
+                    @Suppress("DEPRECATION")
+                    val flagGame = (appInfo.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+                    val catGame = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                            appInfo.category == ApplicationInfo.CATEGORY_GAME
+                    flagGame || catGame
+                } else {
+                    false
+                }
+
+                val lowerName = (label + pkg).lowercase()
+                val isGame = isSystemGame || gameKeywords.any { lowerName.contains(it) }
+                val isSports = sportsKeywords.any { lowerName.contains(it) }
+
+                appMap[pkg] = AppInfo(
+                    label = label,
+                    packageName = pkg,
+                    icon = icon,
+                    banner = banner,
+                    isGame = isGame,
+                    isFootballOrMedia = isSports
+                )
+            }
+        }
+
+        return appMap.values.sortedBy { it.label.lowercase() }
+    }
+
+    class AppAdapter(
+        private val apps: List<AppInfo>,
+        private val onAppClick: (AppInfo) -> Unit,
+        private val onAppFocused: (AppInfo) -> Unit
+    ) : RecyclerView.Adapter<AppAdapter.ViewHolder>() {
+
+        class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val banner: ImageView = view.findViewById(R.id.appBanner)
+            val icon: ImageView = view.findViewById(R.id.appIcon)
+            val name: TextView = view.findViewById(R.id.appName)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+            val view = LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_app, parent, false)
+            return ViewHolder(view)
+        }
+
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            val app = apps[position]
+            holder.name.text = app.label
+
+            holder.banner.visibility = View.GONE
+            holder.icon.visibility = View.VISIBLE
+            holder.icon.setImageDrawable(app.icon)
+
+            holder.itemView.setOnClickListener { onAppClick(app) }
+            holder.itemView.setOnFocusChangeListener { v, hasFocus ->
+                val scale = if (hasFocus) 1.12f else 1.0f
+                v.animate().scaleX(scale).scaleY(scale).setDuration(140).start()
+                if (hasFocus) {
+                    onAppFocused(app)
+                }
+            }
+        }
+
+        override fun getItemCount() = apps.size
+
