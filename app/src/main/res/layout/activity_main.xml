@@ -221,11 +221,10 @@
             android:textSize="17sp"
             android:textStyle="bold" />
 
-        <androidx.recyclerview.widget.RecyclerView
+                <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recyclerApps"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="110dp"
             android:clipToPadding="false"
             android:paddingTop="4dp"
             android:paddingBottom="12dp" />
