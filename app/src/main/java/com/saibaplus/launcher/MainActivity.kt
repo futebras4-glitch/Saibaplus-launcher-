@@ -75,7 +75,8 @@ class MainActivity : AppCompatActivity() {
         }
         setupTabFocusColors(btnSettings)
 
-        
+                recyclerApps.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+
         allApps = loadInstalledApps()
         setupTabs()
         selectTab("HOME")
@@ -233,14 +234,9 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun loadInstalledApps(): List<AppInfo> {
+        private fun loadInstalledApps(): List<AppInfo> {
         val pm = packageManager
         val appMap = linkedMapOf<String, AppInfo>()
-
-        val intents = listOf(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        )
 
         val sportsKeywords = listOf(
             "youtube", "globo", "premiere", "star", "espn", "disney", "paramount",
@@ -253,67 +249,52 @@ class MainActivity : AppCompatActivity() {
             "dolphin", "xbox", "geforce", "steam", "asphalt", "beach", "mario"
         )
 
-        for (intent in intents) {
-            val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.queryIntentActivities(
-                    intent,
-                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong())
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                pm.queryIntentActivities(intent, 0)
+        val installedApps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getInstalledApplications(0)
+        }
+
+        for (appInfo in installedApps) {
+            val pkg = appInfo.packageName
+            if (pkg == packageName || appMap.containsKey(pkg)) continue
+
+            val launchIntent = pm.getLeanbackLaunchIntentForPackage(pkg)
+                ?: pm.getLaunchIntentForPackage(pkg)
+            if (launchIntent == null) continue
+
+            val label = pm.getApplicationLabel(appInfo).toString()
+            val icon = pm.getApplicationIcon(appInfo)
+            val banner = try {
+                pm.getApplicationBanner(pkg)
+            } catch (e: Exception) {
+                null
             }
 
-            for (ri in resolveInfos) {
-                val pkg = ri.activityInfo.packageName
-                if (pkg == packageName || appMap.containsKey(pkg)) continue
+            @Suppress("DEPRECATION")
+            val flagGame = (appInfo.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+            val catGame = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    appInfo.category == ApplicationInfo.CATEGORY_GAME
+            val isSystemGame = flagGame || catGame
 
-                val label = ri.loadLabel(pm).toString()
-                val icon = ri.loadIcon(pm)
-                val banner = try {
-                    ri.activityInfo.loadBanner(pm) ?: pm.getApplicationBanner(pkg)
-                } catch (e: Exception) {
-                    null
-                }
+            val lowerName = (label + pkg).lowercase()
+            val isGame = isSystemGame || gameKeywords.any { lowerName.contains(it) }
+            val isSports = sportsKeywords.any { lowerName.contains(it) }
 
-                val appInfo = try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0L))
-                    } else {
-                        @Suppress("DEPRECATION")
-                        pm.getApplicationInfo(pkg, 0)
-                    }
-                } catch (e: Exception) {
-                    null
-                }
-
-                val isSystemGame = if (appInfo != null) {
-                    @Suppress("DEPRECATION")
-                    val flagGame = (appInfo.flags and ApplicationInfo.FLAG_IS_GAME) != 0
-                    val catGame = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                            appInfo.category == ApplicationInfo.CATEGORY_GAME
-                    flagGame || catGame
-                } else {
-                    false
-                }
-
-                val lowerName = (label + pkg).lowercase()
-                val isGame = isSystemGame || gameKeywords.any { lowerName.contains(it) }
-                val isSports = sportsKeywords.any { lowerName.contains(it) }
-
-                appMap[pkg] = AppInfo(
-                    label = label,
-                    packageName = pkg,
-                    icon = icon,
-                    banner = banner,
-                    isGame = isGame,
-                    isFootballOrMedia = isSports
-                )
-            }
+            appMap[pkg] = AppInfo(
+                label = label,
+                packageName = pkg,
+                icon = icon,
+                banner = banner,
+                isGame = isGame,
+                isFootballOrMedia = isSports
+            )
         }
 
         return appMap.values.sortedBy { it.label.lowercase() }
     }
+
 
     class AppAdapter(
         private val apps: List<AppInfo>,
