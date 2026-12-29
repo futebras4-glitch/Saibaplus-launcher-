@@ -74,8 +74,7 @@ class MainActivity : AppCompatActivity() {
         }
         setupTabFocusColors(btnSettings)
 
-        recyclerApps.layoutManager = • LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false).
-
+        
         allApps = loadInstalledApps()
         setupTabs()
         selectTab("HOME")
