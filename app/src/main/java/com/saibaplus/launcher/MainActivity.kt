@@ -339,8 +339,7 @@ class MainActivity : AppCompatActivity() {
 holder.icon.visibility = View.VISIBLE
 holder.icon.setImageDrawable(app.icon)
 
-                holder.icon.setImageDrawable(app.icon)
-            }
+                
 
             holder.itemView.setOnClickListener { onAppClick(app) }
             holder.itemView.setOnFocusChangeListener { v, hasFocus ->
