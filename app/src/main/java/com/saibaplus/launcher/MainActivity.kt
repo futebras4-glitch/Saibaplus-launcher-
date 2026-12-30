@@ -183,8 +183,7 @@ class MainActivity : AppCompatActivity() {
                 sectionTitle.text = "Jogos Instalados"
                 val games = allApps.filter { it.isGame }
                 updateGrid(if (games.isNotEmpty()) games else allApps)
-            }
-            "APPS" -> {
+            }            "APPS" -> {
                 heroAmbientBg.setBackgroundColor(Color.parseColor("#1E2430"))
                 heroBadge.text = "BIBLIOTECA COMPLETA"
                 heroTitle.text = "Todos os Aplicativos"
@@ -192,6 +191,11 @@ class MainActivity : AppCompatActivity() {
                 sectionTitle.text = "Todos os Apps (${allApps.size})"
                 updateGrid(allApps)
             }
+        }
+    }
+
+    private fun loadRecommendationsAndWatchNext() {
+
         }
         
     private fun loadRecommendationsAndWatchNext() {
@@ -434,4 +438,4 @@ class MainActivity : AppCompatActivity() {
 
         override fun getItemCount() = apps.size
     }
-}
+
