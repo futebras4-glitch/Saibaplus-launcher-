@@ -194,7 +194,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadRecommendationsAndWatchNext() {
+    
 
         }
         
@@ -436,6 +436,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        override fun getItemCount() = apps.size
+                override fun getItemCount() = apps.size
     }
+}
+}
 
+    }
