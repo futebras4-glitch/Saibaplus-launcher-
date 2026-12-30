@@ -291,7 +291,8 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-    private fun optimizeRam() 
+        private fun optimizeRam() {
+
         val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memBefore = ActivityManager.MemoryInfo()
         am.getMemoryInfo(memBefore)
