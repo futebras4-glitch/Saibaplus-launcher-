@@ -191,7 +191,6 @@ class MainActivity : AppCompatActivity() {
                 sectionTitle.text = "Todos os Apps (${allApps.size})"
                 updateGrid(allApps)
             }
-        }
     }
 
     
@@ -297,7 +296,7 @@ class MainActivity : AppCompatActivity() {
         val memBefore = ActivityManager.MemoryInfo()
         am.getMemoryInfo(memBefore)
 
-        am.runningAppProcesses?.forEach { proc -> proc.pkgList.forEach { pkg -> if (pkg != packageName) am.killBackgroundProcesses(pkg) } }
+        am.runningAppProcesses?.forEach { proc -> proc.pkgList?.forEach { pkg -> if (pkg != packageName) am.killBackgroundProcesses(pkg) } }
         allApps.forEach { if (it.packageName != packageName) am.killBackgroundProcesses(it.packageName) }
 
         val memAfter = ActivityManager.MemoryInfo()
