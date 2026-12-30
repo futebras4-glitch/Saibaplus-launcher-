@@ -210,6 +210,22 @@
                 android:textColor="#CCFFFFFF"
                 android:textSize="14sp" />
         </LinearLayout>
+        <TextView
+            android:id="@+id/recSectionTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="Continuar assistindo &amp; Sugestões"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerRecommendations"
+            android:layout_width="match_parent"
+            android:layout_height="156dp"
+            android:layout_marginBottom="12dp"
+            android:clipToPadding="false" />
 
         <TextView
             android:id="@+id/sectionTitle"
