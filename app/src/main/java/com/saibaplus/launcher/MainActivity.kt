@@ -289,9 +289,10 @@ class MainActivity : AppCompatActivity() {
                 heroSubtitle.text = item.subtitle
             }
         )
-    }
+        }
 
-    private fun optimizeRam() {
+
+    private fun optimizeRam() 
         val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memBefore = ActivityManager.MemoryInfo()
         am.getMemoryInfo(memBefore)
@@ -439,6 +440,4 @@ class MainActivity : AppCompatActivity() {
                 override fun getItemCount() = apps.size
     }
 }
-}
 
-    }
