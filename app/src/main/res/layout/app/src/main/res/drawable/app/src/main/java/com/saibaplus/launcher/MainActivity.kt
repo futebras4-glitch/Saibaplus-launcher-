@@ -69,9 +69,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnWatchNow: TextView
 
     private lateinit var tabHome: TextView
-    private lateinit var tabFootball: TextView
-    private lateinit var tabGames: TextView
-    private lateinit var tabApps: TextView
+private lateinit var tabLive: TextView
+private lateinit var tabMovies: TextView
+private lateinit var tabSeries: TextView
+private lateinit var tabTvShows: TextView
+private lateinit var tabFootball: TextView
+private lateinit var tabGames: TextView
+private lateinit var tabApps: TextView
+
 
     private var allApps: List<AppInfo> = emptyList()
     private var featuredItems: List<RecommendationItem> = emptyList()
@@ -109,10 +114,15 @@ class MainActivity : AppCompatActivity() {
         heroSubtitle = findViewById(R.id.heroSubtitle)
         btnWatchNow = findViewById(R.id.btnWatchNow)
 
-        tabHome = findViewById(R.id.tabHome)
+                tabHome = findViewById(R.id.tabHome)
+        tabLive = findViewById(R.id.tabLive)
+        tabMovies = findViewById(R.id.tabMovies)
+        tabSeries = findViewById(R.id.tabSeries)
+        tabTvShows = findViewById(R.id.tabTvShows)
         tabFootball = findViewById(R.id.tabFootball)
         tabGames = findViewById(R.id.tabGames)
         tabApps = findViewById(R.id.tabApps)
+
 
         val btnCleanRam = findViewById<TextView>(R.id.btnCleanRam)
         setupFocusColors(btnCleanRam)
@@ -120,7 +130,24 @@ class MainActivity : AppCompatActivity() {
 
         val btnSettings = findViewById<TextView>(R.id.btnSettings)
         setupFocusColors(btnSettings)
-        btnSettings.setOnClickListener { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                btnSettings.setOnClickListener {
+            val options = arrayOf(
+                "🏠 Definir como Launcher Principal (Acessibilidade)",
+                "⚙️ Configurações do Sistema Android / TCL"
+            )
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Opções SAIBAPLUS Launcher")
+                .setItems(options) { _, which ->
+                    if (which == 0) {
+                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        Toast.makeText(this, "Ative 'SAIBAPLUS Launcher' na lista", Toast.LENGTH_LONG).show()
+                    } else {
+                        startActivity(Intent(Settings.ACTION_SETTINGS))
+                    }
+                }
+                .show()
+        }
+
 
         setupFocusColors(btnWatchNow)
         btnWatchNow.setOnClickListener { currentHeroAction?.invoke() }
@@ -146,7 +173,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTabs() {
-        val tabs = listOf(tabHome to "HOME", tabFootball to "FOOTBALL", tabGames to "GAMES", tabApps to "APPS")
+                val tabs = listOf(
+            tabHome to "HOME",
+            tabLive to "LIVE",
+            tabMovies to "MOVIES",
+            tabSeries to "SERIES",
+            tabTvShows to "TVSHOWS",
+            tabFootball to "FOOTBALL",
+            tabGames to "GAMES",
+            tabApps to "APPS"
+        )
+
         for ((tabView, tabKey) in tabs) {
             tabView.setOnClickListener { selectTab(tabKey) }
             tabView.setOnFocusChangeListener { _, hasFocus ->
