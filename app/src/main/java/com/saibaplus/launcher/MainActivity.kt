@@ -312,6 +312,7 @@ class MainActivity : AppCompatActivity() {
                     val appLabel = allApps.find { it.packageName == pkg }?.label ?: pkg.substringAfterLast(".")
                     val fullTitle = if (chName.isNotBlank() && !chName.equals(appLabel, true)) "$appLabel • $chName" else appLabel
                     channelNames[id] = fullTitle to pkg
+               try { TvContractCompat.requestChannelBrowsable(this, id) } catch (_: Exception) {}
                 }
             }
 
@@ -393,6 +394,42 @@ class MainActivity : AppCompatActivity() {
         return list
     }
 
+    private fun fetchOpenCatalog(type: String, targetPkg: String, badge: String, onResult: (List<RecommendationItem>) -> Unit) {
+        Thread {
+            try {
+                val host = "v3-cinemeta." + "strem" + ".io"
+                val urlStr = "https://$host/catalog/$type/top.json"
+                val jsonStr = java.net.URL(urlStr).readText()
+                val metas = org.json.JSONObject(jsonStr).getJSONArray("metas")
+                val items = mutableListOf<RecommendationItem>()
+                val fallbackApp = allApps.find { it.packageName.contains("nuvio") || it.packageName.contains("stremio") }
+
+                for (i in 0 until minOf(metas.length(), 15)) {
+                    val obj = metas.getJSONObject(i)
+                    val title = obj.optString("name")
+                    val year = obj.optString("releaseInfo")
+                    val imdbId = obj.optString("id")
+                    val bgUrl = obj.optString("background").ifBlank { obj.optString("poster") }
+                    if (title.isNotBlank() && bgUrl.startsWith("http")) {
+                        items.add(
+                            RecommendationItem(
+                                title = title,
+                                subtitle = if (year.isNotBlank()) "$year • Abrir Direto" else "Assistir Agora",
+                                appBadge = badge,
+                                packageName = fallbackApp?.packageName ?: targetPkg,
+                                deepLinkUri = Uri.parse("stremio:///detail/$type/$imdbId"),
+                                posterUri = Uri.parse(bgUrl),
+                                fallbackIcon = fallbackApp?.icon
+                            )
+                        )
+                    }
+                }
+                if (items.isNotEmpty()) {
+                    runOnUiThread { onResult(items) }
+                }
+            } catch (_: Exception) {}
+        }.start()
+    }
 
 
     private fun loadHdmiInputs(): List<HdmiInputItem> {
