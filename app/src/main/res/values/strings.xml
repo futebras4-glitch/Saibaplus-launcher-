@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SAIBAPLUS Launcher</string>
+    <string name="accessibility_service_description">Mantém o SAIBAPLUS Launcher como tela principal ao clicar no botão Home.</string>
+</resources>
