@@ -440,4 +440,3 @@ class MainActivity : AppCompatActivity() {
                 override fun getItemCount() = apps.size
     }
 }
-
