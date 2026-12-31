@@ -367,10 +367,151 @@ class MainActivity : AppCompatActivity() {
                     )
                 )
                 rows.add(ChannelRow.ProgramsRow("Carregando Séries em Alta...", seriesCards))
-
                 updateHeroBanner(
+                    badge = "MARATONA DE SÉRIES",
+                    title = "Suas Séries e Novelas Favoritas",
+                    subtitle = "Retome exatamente do episódio onde parou no Nuvio, Globoplay e Stremio",
+                    posterUri = Uri.parse("${imgBase}photo-1522869635100-9f4c5e86aa37?w=1280"),
+                    bgColor = "#14243B"
+                ) { openRecommendation(seriesCards.first()) }
 
+                fetchOpenCatalog("series", "com.nuvio.tv", "SÉRIE HD") { realSeries ->
+                    val updatedRows = mutableListOf<ChannelRow>()
+                    updatedRows.add(ChannelRow.ProgramsRow("Séries em Alta • Capas Reais", realSeries))
+                    updatedRows.add(ChannelRow.ProgramsRow("Apps de Séries & Novelas", seriesCards))
+                    recyclerChannels.adapter = ChannelRowsAdapter(updatedRows)
+                    val top = realSeries.first()
+                    updateHeroBanner("SÉRIE EM DESTAQUE • HD", top.title, top.subtitle, top.posterUri, "#14243B") {
+                        openRecommendation(top)
+                    }
+                }
+            }
 
+            "TVSHOWS" -> {
+                val tvShowCards = listOf(
+                    RecommendationItem(
+                        title = "Reality Shows Internacionais • Nuvio",
+                        subtitle = "Episódios Dublados & Legendados",
+                        appBadge = "REALITY",
+                        packageName = "com.nuvio.tv",
+                        deepLinkUri = null,
+                        posterUri = Uri.parse("${imgBase}photo-1598899134739-24c46f58b8c0?w=800"),
+                        fallbackIcon = null
+                    ),
+                    RecommendationItem(
+                        title = "Programas de Auditório & Variedades",
+                        subtitle = "Globoplay • Melhores Momentos",
+                        appBadge = "VARIEDADES",
+                        packageName = "com.globo.globotv",
+                        deepLinkUri = null,
+                        posterUri = Uri.parse("${imgBase}photo-1516280440614-37939bbacd81?w=800"),
+                        fallbackIcon = null
+                    )
+                )
+                rows.add(ChannelRow.ProgramsRow("Programas de TV, Reality & Variedades", tvShowCards))
+                updateHeroBanner(
+                    badge = "PROGRAMAS DE TV & REALITY",
+                    title = "Reality Shows, Auditório & Entretenimento",
+                    subtitle = "Assista aos principais programas da TV brasileira e reality shows",
+                    posterUri = Uri.parse("${imgBase}photo-1598899134739-24c46f58b8c0?w=1280"),
+                    bgColor = "#2E1C0B"
+                ) { openRecommendation(tvShowCards.first()) }
+            }
+            "FOOTBALL" -> {
+                val todayMatchesCards = listOf(
+                    RecommendationItem(
+                        title = "Jogos de Hoje • Brasileirão & Copa",
+                        subtitle = "Transmissão Ao Vivo • Globoplay / Premiere",
+                        appBadge = "HOJE AO VIVO",
+                        packageName = "com.globo.globotv",
+                        deepLinkUri = Uri.parse("https://" + "globoplay.globo" + ".com/agora-na-tv/"),
+                        posterUri = Uri.parse("${imgBase}photo-1574629810360-7efbbe195018?w=800"),
+                        fallbackIcon = null
+                    ),
+                    RecommendationItem(
+                        title = "Champions League & Ligas Europeias",
+                        subtitle = "Partidas do Dia • Nuvio Esportes",
+                        appBadge = "EUROPA",
+                        packageName = "com.nuvio.tv",
+                        deepLinkUri = null,
+                        posterUri = Uri.parse("${imgBase}photo-1522778119026-d647f0596c20?w=800"),
+                        fallbackIcon = null
+                    ),
+                    RecommendationItem(
+                        title = "CazéTV & Transmissões Gratuitas",
+                        subtitle = "Jogos Ao Vivo no YouTube",
+                        appBadge = "GRÁTIS HD",
+                        packageName = "com.google.android.youtube.tv",
+                        deepLinkUri = Uri.parse("https://" + "www.youtube" + ".com/@CazeTV/streams"),
+                        posterUri = Uri.parse("${imgBase}photo-1508098682722-e99c43a406b2?w=800"),
+                        fallbackIcon = null
+                    )
+                )
+                rows.add(ChannelRow.ProgramsRow("Jogos do Dia • Principais Ligas", todayMatchesCards))
+                val sports = allApps.filter { it.isFootballOrMedia }
+                rows.add(ChannelRow.AppsRow("Apps de Futebol & Transmissão", if (sports.isNotEmpty()) sports else allApps))
+                updateHeroBanner(
+                    badge = "ARENA FUTEBOL • JOGOS DO DIA",
+                    title = "Brasileirão, Libertadores & Champions League",
+                    subtitle = "Clique direto na partida para abrir a transmissão ao vivo na sua TV",
+                    posterUri = Uri.parse("${imgBase}photo-1574629810360-7efbbe195018?w=1280"),
+                    bgColor = "#0B3B1E"
+                ) { openRecommendation(todayMatchesCards.first()) }
+            }
+
+            "GAMES" -> {
+                val gamePassCards = listOf(
+                    RecommendationItem(
+                        title = "Xbox Cloud Gaming (Game Pass)",
+                        subtitle = "Jogar Direto na Nuvem pela TV",
+                        appBadge = "GAME PASS",
+                        packageName = "com.tcl.browser",
+                        deepLinkUri = Uri.parse("https://" + "www.xbox" + ".com/pt-BR/play"),
+                        posterUri = Uri.parse("${imgBase}photo-1605901309584-818e25960a8f?w=800"),
+                        fallbackIcon = null
+                    ),
+                    RecommendationItem(
+                        title = "EA Sports FC / eFootball • Cloud",
+                        subtitle = "Abrir Direto no Xbox Cloud",
+                        appBadge = "FUTEBOL CLOUD",
+                        packageName = "com.tcl.browser",
+                        deepLinkUri = Uri.parse("https://" + "www.xbox" + ".com/pt-BR/play/games/ea-sports-fc-24/9PJ25077C1V9"),
+                        posterUri = Uri.parse("${imgBase}photo-1511512578047-dfb367046420?w=800"),
+                        fallbackIcon = null
+                    )
+                )
+                rows.add(ChannelRow.ProgramsRow("Xbox Game Pass Nativo • Cloud Gaming", gamePassCards))
+                val games = allApps.filter { it.isGame }
+                if (games.isNotEmpty()) {
+                    rows.add(ChannelRow.AppsRow("Jogos Instalados na TV", games))
+                }
+                rows.add(ChannelRow.HdmiRow("Consoles & Entradas HDMI", loadHdmiInputs()))
+                updateHeroBanner(
+                    badge = "MODO JOGO • XBOX GAME PASS",
+                    title = "Xbox Cloud Gaming & Consoles HDMI",
+                    subtitle = "Inicie jogos do Game Pass direto pela nuvem ou alterne para o seu console",
+                    posterUri = Uri.parse("${imgBase}photo-1605901309584-818e25960a8f?w=1280"),
+                    bgColor = "#104A1A"
+                ) { openRecommendation(gamePassCards.first()) }
+            }
+
+            "APPS" -> {
+                rows.add(ChannelRow.AppsRow("Todos os Aplicativos (${allApps.size})", allApps))
+                rows.add(ChannelRow.HdmiRow("Entradas da TV & HDMI", loadHdmiInputs()))
+                updateHeroBanner(
+                    badge = "BIBLIOTECA COMPLETA",
+                    title = "Todos os Aplicativos",
+                    subtitle = "Lista completa dos aplicativos instalados na sua TV TCL",
+                    posterUri = null,
+                    bgColor = "#1A264C"
+                )
+            }
+        }
+
+        recyclerChannels.adapter = ChannelRowsAdapter(rows)
+    }
+
+                
     private fun loadWatchNextPrograms(): List<RecommendationItem> {
         val list = mutableListOf<RecommendationItem>()
         try {
