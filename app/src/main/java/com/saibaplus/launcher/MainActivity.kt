@@ -361,22 +361,39 @@ class MainActivity : AppCompatActivity() {
         return grouped
     }
 
-    private fun buildFallbackSuggestions(): List<RecommendationItem> {
+        private fun buildFallbackSuggestions(): List<RecommendationItem> {
         val list = mutableListOf<RecommendationItem>()
+        data class SuggestionEntry(val key: String, val title: String, val sub: String, val img: String)
+                val base = "https://" + "images." + "unsplash" + ".com/"
         val catalog = listOf(
-            Triple("nuvio", "Nuvio • Continuar & Ao Vivo", "Séries, filmes dublados e canais ao vivo"),
-            Triple("globo", "Globoplay • Assista ao Vivo", "Agora na Globo, novelas e esportes"),
-            Triple("mercado", "Mercado Play • Filmes & Séries", "Catálogo gratuito em alta definição"),
-            Triple("youtube", "YouTube • Inscrições & Em Alta", "Vídeos recomendados e transmissões"),
-            Triple("browsehere", "BrowseHere • Navegador Web", "Séries, animes e sites na TV"),
-            Triple("stremio", "Stremio • Cinema em Casa", "Estreias em 4K e lançamentos")
+
+            SuggestionEntry("nuvio", "Nuvio • Filmes & Séries Dublados", "Continuar assistindo & Ao Vivo", "${base}photo-1536440136628-849c177e76a1?w=800"),
+            SuggestionEntry("globo", "Globoplay • Novelas & Ao Vivo", "Agora na Globo, séries e esportes", "${base}photo-1522869635100-9f4c5e86aa37?w=800"),
+            SuggestionEntry("mercado", "Mercado Play • Cinema Grátis", "Filmes e séries gratuitos em HD", "${base}photo-1489599849927-2ee91cede3ba?w=800"),
+            SuggestionEntry("youtube", "YouTube • SaibaPlus & Tech", "Vídeos recomendados e transmissões", "${base}photo-1611162617474-5b21e879e113?w=800"),
+            SuggestionEntry("browsehere", "BrowseHere • Web & Cloud Gaming", "Séries, animes e Xbox Cloud na TV", "${base}photo-1605901309584-818e25960a8f?w=800"),
+            SuggestionEntry("stremio", "Stremio • Catálogo 4K HDR", "Estreias e lançamentos em alta definição", "${base}photo-1578022761797-b8636ac1773c?w=800")
         )
-        for ((key, title, sub) in catalog) {
-            val app = allApps.find { (it.label + it.packageName).lowercase().contains(key) } ?: continue
-            list.add(RecommendationItem(title, sub, app.label.uppercase(), app.packageName, null, null, app.icon))
+
+
+        for (entry in catalog) {
+            val app = allApps.find { (it.label + it.packageName).lowercase().contains(entry.key) } ?: continue
+            list.add(
+                RecommendationItem(
+                    title = entry.title,
+                    subtitle = entry.sub,
+                    appBadge = app.label.uppercase(),
+                    packageName = app.packageName,
+                    deepLinkUri = null,
+                    posterUri = Uri.parse(entry.img),
+                    fallbackIcon = app.icon
+                )
+            )
         }
         return list
     }
+
+
 
     private fun loadHdmiInputs(): List<HdmiInputItem> {
         val inputs = mutableListOf<HdmiInputItem>()
@@ -513,15 +530,19 @@ class MainActivity : AppCompatActivity() {
             holder.badge.text = item.appBadge
             holder.title.text = item.title
             holder.subtitle.text = item.subtitle
-            if (item.posterUri != null) {
+                        if (item.posterUri != null) {
                 holder.poster.setPadding(0, 0, 0, 0)
                 holder.poster.scaleType = ImageView.ScaleType.CENTER_CROP
-                holder.poster.load(item.posterUri) { crossfade(true) }
+                holder.poster.load(item.posterUri) {
+                    crossfade(true)
+                    error(android.R.drawable.ic_menu_gallery)
+                }
             } else {
                 holder.poster.setPadding(24, 24, 24, 24)
                 holder.poster.scaleType = ImageView.ScaleType.FIT_CENTER
                 holder.poster.setImageDrawable(item.fallbackIcon)
             }
+
             holder.itemView.setOnClickListener { openRecommendation(item) }
             holder.itemView.setOnFocusChangeListener { v, hasFocus ->
                 v.animate().scaleX(if (hasFocus) 1.07f else 1.0f).scaleY(if (hasFocus) 1.07f else 1.0f).setDuration(140).start()
