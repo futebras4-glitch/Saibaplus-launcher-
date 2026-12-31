@@ -7,6 +7,8 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.Drawable
+import android.media.tv.TvContract
+import android.media.tv.TvInputManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -23,6 +25,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.tvprovider.media.tv.TvContractCompat
+import coil.load
 
 data class AppInfo(
     val label: String,
@@ -42,23 +45,28 @@ data class RecommendationItem(
     val fallbackIcon: Drawable?
 )
 
-data class HeroBannerSlide(
-    val badge: String,
+data class HdmiInputItem(
     val title: String,
     val subtitle: String,
-    val bgColor: String
+    val inputId: String?,
+    val iconEmoji: String
 )
+
+sealed class ChannelRow {
+    data class AppsRow(val title: String, val apps: List<AppInfo>) : ChannelRow()
+    data class ProgramsRow(val title: String, val items: List<RecommendationItem>) : ChannelRow()
+    data class HdmiRow(val title: String, val inputs: List<HdmiInputItem>) : ChannelRow()
+}
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var recyclerApps: RecyclerView
-    private lateinit var recyclerRecommendations: RecyclerView
+    private lateinit var recyclerChannels: RecyclerView
     private lateinit var heroAmbientBg: View
+    private lateinit var heroBannerImage: ImageView
     private lateinit var heroBadge: TextView
     private lateinit var heroTitle: TextView
     private lateinit var heroSubtitle: TextView
-    private lateinit var sectionTitle: TextView
-    private lateinit var recSectionTitle: TextView
+    private lateinit var btnWatchNow: TextView
 
     private lateinit var tabHome: TextView
     private lateinit var tabFootball: TextView
@@ -66,25 +74,26 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabApps: TextView
 
     private var allApps: List<AppInfo> = emptyList()
+    private var featuredItems: List<RecommendationItem> = emptyList()
+    private var currentHeroAction: (() -> Unit)? = null
+
     private val bannerHandler = Handler(Looper.getMainLooper())
     private var bannerIndex = 0
 
-    private val heroSlides = listOf(
-        HeroBannerSlide("DESTAQUE • NUVIO STREAMING", "Filmes & Séries Dublados", "Continue de onde parou ou explore seus catálogos no Nuvio.", "#1A264C"),
-        HeroBannerSlide("AO VIVO • ESPORTES & FUTEBOL", "Transmissões & Jogos do Dia", "Acesse rapidamente Globoplay, Premiere, YouTube e canais esportivos.", "#0F3D24"),
-        HeroBannerSlide("CINEMA EM CASA • STREMIO", "Estreias em 4K & HDR", "Seus addons favoritos reunidos com carregamento rápido na TCL TV.", "#2B194D"),
-        HeroBannerSlide("EM ALTA • YOUTUBE TV", "Vídeos, Tutoriais & Ao Vivo", "Assista aos seus canais inscritos e transmissões em alta definição.", "#3D141C")
-    )
-
     private val bannerRunnable = object : Runnable {
         override fun run() {
-            val slide = heroSlides[bannerIndex % heroSlides.size]
-            heroAmbientBg.setBackgroundColor(Color.parseColor(slide.bgColor))
-            heroBadge.text = "${slide.badge}  (${(bannerIndex % heroSlides.size) + 1}/${heroSlides.size})"
-            heroTitle.text = slide.title
-            heroSubtitle.text = slide.subtitle
-            bannerIndex++
-            bannerHandler.postDelayed(this, 6000L)
+            if (featuredItems.isNotEmpty()) {
+                val item = featuredItems[bannerIndex % featuredItems.size]
+                updateHeroBanner(
+                    badge = "DESTAQUE • ${item.appBadge}  (${(bannerIndex % featuredItems.size) + 1}/${featuredItems.size})",
+                    title = item.title,
+                    subtitle = item.subtitle,
+                    posterUri = item.posterUri,
+                    bgColor = "#1A264C"
+                ) { openRecommendation(item) }
+                bannerIndex++
+            }
+            bannerHandler.postDelayed(this, 6500L)
         }
     }
 
@@ -92,14 +101,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        recyclerApps = findViewById(R.id.recyclerApps)
-        recyclerRecommendations = findViewById(R.id.recyclerRecommendations)
+        recyclerChannels = findViewById(R.id.recyclerChannels)
         heroAmbientBg = findViewById(R.id.heroAmbientBg)
+        heroBannerImage = findViewById(R.id.heroBannerImage)
         heroBadge = findViewById(R.id.heroBadge)
         heroTitle = findViewById(R.id.heroTitle)
         heroSubtitle = findViewById(R.id.heroSubtitle)
-        sectionTitle = findViewById(R.id.sectionTitle)
-        recSectionTitle = findViewById(R.id.recSectionTitle)
+        btnWatchNow = findViewById(R.id.btnWatchNow)
 
         tabHome = findViewById(R.id.tabHome)
         tabFootball = findViewById(R.id.tabFootball)
@@ -107,18 +115,19 @@ class MainActivity : AppCompatActivity() {
         tabApps = findViewById(R.id.tabApps)
 
         val btnCleanRam = findViewById<TextView>(R.id.btnCleanRam)
-        setupTabFocusColors(btnCleanRam)
+        setupFocusColors(btnCleanRam)
         btnCleanRam.setOnClickListener { optimizeRam() }
 
         val btnSettings = findViewById<TextView>(R.id.btnSettings)
-        setupTabFocusColors(btnSettings)
+        setupFocusColors(btnSettings)
         btnSettings.setOnClickListener { startActivity(Intent(Settings.ACTION_SETTINGS)) }
 
-        recyclerRecommendations.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
-        recyclerApps.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        setupFocusColors(btnWatchNow)
+        btnWatchNow.setOnClickListener { currentHeroAction?.invoke() }
+
+        recyclerChannels.layoutManager = LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false)
 
         allApps = loadInstalledApps()
-        loadRecommendationsAndWatchNext()
         setupTabs()
         selectTab("HOME")
         tabHome.requestFocus()
@@ -128,6 +137,12 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         bannerHandler.removeCallbacks(bannerRunnable)
+    }
+
+    private fun setupFocusColors(view: TextView) {
+        view.setOnFocusChangeListener { _, hasFocus ->
+            view.setTextColor(if (hasFocus) Color.BLACK else Color.WHITE)
+        }
     }
 
     private fun setupTabs() {
@@ -141,65 +156,101 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupTabFocusColors(view: TextView) {
-        view.setOnFocusChangeListener { _, hasFocus ->
-            view.setTextColor(if (hasFocus) Color.BLACK else Color.WHITE)
+    private fun updateHeroBanner(
+        badge: String,
+        title: String,
+        subtitle: String,
+        posterUri: Uri?,
+        bgColor: String = "#1A264C",
+        onWatch: (() -> Unit)? = null
+    ) {
+        heroAmbientBg.setBackgroundColor(Color.parseColor(bgColor))
+        heroBadge.text = badge
+        heroTitle.text = title
+        heroSubtitle.text = subtitle
+        currentHeroAction = onWatch
+
+        if (posterUri != null) {
+            heroBannerImage.visibility = View.VISIBLE
+            heroBannerImage.load(posterUri) {
+                crossfade(true)
+            }
+        } else {
+            heroBannerImage.setImageDrawable(null)
+            heroBannerImage.visibility = View.GONE
         }
     }
 
-    private fun selectTab(tab: String) {
+        private fun selectTab(tab: String) {
         tabHome.isSelected = (tab == "HOME")
         tabFootball.isSelected = (tab == "FOOTBALL")
         tabGames.isSelected = (tab == "GAMES")
         tabApps.isSelected = (tab == "APPS")
 
+        val rows = mutableListOf<ChannelRow>()
+
         when (tab) {
             "HOME" -> {
-                sectionTitle.text = "Seus Aplicativos"
                 val junk = listOf("quick panel", "t-exhibition", "t-solo", "passive", "user center", "tcl channel", "demo", "manual")
-                val priority = listOf("nuvio", "stremio", "youtube", "globoplay", "premiere", "prime", "netflix", "disney", "max", "star", "spotify")
+                val priority = listOf("nuvio", "stremio", "youtube", "globoplay", "premiere", "mercado", "browsehere", "prime", "netflix", "disney", "max")
                 val cleanHome = allApps
                     .filterNot { app -> junk.any { (app.label + app.packageName).lowercase().contains(it) } }
                     .sortedBy { app ->
                         val idx = priority.indexOfFirst { (app.label + app.packageName).lowercase().contains(it) }
                         if (idx != -1) idx else 999
                     }
-                updateGrid(if (cleanHome.isNotEmpty()) cleanHome else allApps)
+                rows.add(ChannelRow.AppsRow("Seus Aplicativos", if (cleanHome.isNotEmpty()) cleanHome else allApps))
+
+                val watchNext = loadWatchNextPrograms()
+                if (watchNext.isNotEmpty()) {
+                    rows.add(ChannelRow.ProgramsRow("Nuvio & Apps • Continuar Assistindo", watchNext))
+                }
+
+                val tvChannels = loadTvPreviewChannels()
+                for ((channelTitle, programs) in tvChannels) {
+                    if (programs.isNotEmpty()) {
+                        rows.add(ChannelRow.ProgramsRow(channelTitle, programs))
+                    }
+                }
+
+                if (watchNext.isEmpty() && tvChannels.isEmpty()) {
+                    rows.add(ChannelRow.ProgramsRow("Sugestões • Filmes, Séries & Ao Vivo", buildFallbackSuggestions()))
+                }
+
+                rows.add(ChannelRow.HdmiRow("Entradas da TV & HDMI", loadHdmiInputs()))
+
+                featuredItems = (watchNext + tvChannels.values.flatten() + buildFallbackSuggestions()).distinctBy { it.title }
             }
             "FOOTBALL" -> {
-                heroAmbientBg.setBackgroundColor(Color.parseColor("#0F3D24"))
-                heroBadge.text = "ARENA FUTEBOL • AO VIVO"
-                heroTitle.text = "Transmissões & Esportes"
-                heroSubtitle.text = "Abra rapidamente YouTube, Globoplay, Premiere, Star+, Stremio, Nuvio e esportes."
-                sectionTitle.text = "Apps de Futebol & Transmissão"
                 val sports = allApps.filter { it.isFootballOrMedia }
-                updateGrid(if (sports.isNotEmpty()) sports else allApps)
+                rows.add(ChannelRow.AppsRow("Apps de Futebol & Transmissão Ao Vivo", if (sports.isNotEmpty()) sports else allApps))
+                val liveChannels = loadTvPreviewChannels().filterKeys {
+                    val k = it.lowercase()
+                    k.contains("globo") || k.contains("vivo") || k.contains("sport") || k.contains("youtube") || k.contains("nuvio")
+                }
+                for ((title, items) in liveChannels) {
+                    rows.add(ChannelRow.ProgramsRow(title, items))
+                }
+                updateHeroBanner("ARENA FUTEBOL • AO VIVO", "Transmissões & Jogos do Dia", "Abra rapidamente Globoplay, Premiere, YouTube e Nuvio.", null, "#0F3D24")
             }
             "GAMES" -> {
-                heroAmbientBg.setBackgroundColor(Color.parseColor("#2B194D"))
-                heroBadge.text = "MODO JOGO • ANDROID TV"
-                heroTitle.text = "Central de Jogos"
-                heroSubtitle.text = "Todos os seus jogos e emuladores instalados reunidos em um só lugar."
-                sectionTitle.text = "Jogos Instalados"
                 val games = allApps.filter { it.isGame }
-                updateGrid(if (games.isNotEmpty()) games else allApps)
-            }            "APPS" -> {
-                heroAmbientBg.setBackgroundColor(Color.parseColor("#1E2430"))
-                heroBadge.text = "BIBLIOTECA COMPLETA"
-                heroTitle.text = "Todos os Aplicativos"
-                heroSubtitle.text = "Lista completa dos aplicativos instalados na sua televisão."
-                sectionTitle.text = "Todos os Apps (${allApps.size})"
-                updateGrid(allApps)
+                rows.add(ChannelRow.AppsRow("Jogos Instalados", if (games.isNotEmpty()) games else allApps))
+                rows.add(ChannelRow.HdmiRow("Consoles & Entradas HDMI", loadHdmiInputs()))
+                updateHeroBanner("MODO JOGO • ANDROID TV", "Central de Jogos & Consoles", "Seus jogos instalados e entradas HDMI em um só lugar.", null, "#2B194D")
             }
+            "APPS" -> {
+                rows.add(ChannelRow.AppsRow("Todos os Aplicativos (${allApps.size})", allApps))
+                rows.add(ChannelRow.HdmiRow("Entradas da TV & HDMI", loadHdmiInputs()))
+                updateHeroBanner("BIBLIOTECA COMPLETA", "Todos os Aplicativos", "Lista completa dos aplicativos instalados na sua televisão.", null, "#1E2430")
+            }
+        }
+
+        recyclerChannels.adapter = ChannelRowsAdapter(rows)
     }
 
-    
-
-        }
-        
-    private fun loadRecommendationsAndWatchNext() {
-        val items = mutableListOf<RecommendationItem>()
-
+    private fun loadWatchNextPrograms(): List<RecommendationItem> {
+        val list = mutableListOf<RecommendationItem>()
         try {
             val projection = arrayOf(
                 TvContractCompat.WatchNextPrograms.COLUMN_TITLE,
@@ -208,28 +259,25 @@ class MainActivity : AppCompatActivity() {
                 TvContractCompat.WatchNextPrograms.COLUMN_INTENT_URI,
                 TvContractCompat.WatchNextPrograms.COLUMN_POSTER_ART_URI
             )
-            contentResolver.query(TvContractCompat.WatchNextPrograms.CONTENT_URI, projection, null, null, null)?.use { cursor ->
-                val titleIdx = cursor.getColumnIndex(TvContractCompat.WatchNextPrograms.COLUMN_TITLE)
-                val epIdx = cursor.getColumnIndex(TvContractCompat.WatchNextPrograms.COLUMN_EPISODE_TITLE)
-                val pkgIdx = cursor.getColumnIndex(TvContractCompat.WatchNextPrograms.COLUMN_PACKAGE_NAME)
-                val intentIdx = cursor.getColumnIndex(TvContractCompat.WatchNextPrograms.COLUMN_INTENT_URI)
-                val posterIdx = cursor.getColumnIndex(TvContractCompat.WatchNextPrograms.COLUMN_POSTER_ART_URI)
-
-                while (cursor.moveToNext()) {
-                    val title = if (titleIdx >= 0) cursor.getString(titleIdx) ?: "Continuar assistindo" else "Continuar assistindo"
-                    val ep = if (epIdx >= 0) cursor.getString(epIdx) else null
-                    val pkg = if (pkgIdx >= 0) cursor.getString(pkgIdx) ?: "" else ""
-                    val intentStr = if (intentIdx >= 0) cursor.getString(intentIdx) else null
-                    val posterStr = if (posterIdx >= 0) cursor.getString(posterIdx) else null
-
+            contentResolver.query(TvContractCompat.WatchNextPrograms.CONTENT_URI, projection, null, null, null)?.use { c ->
+                val tIdx = c.getColumnIndex(TvContractCompat.WatchNextPrograms.COLUMN_TITLE)
+                val eIdx = c.getColumnIndex(TvContractCompat.WatchNextPrograms.COLUMN_EPISODE_TITLE)
+                val pIdx = c.getColumnIndex(TvContractCompat.WatchNextPrograms.COLUMN_PACKAGE_NAME)
+                val iIdx = c.getColumnIndex(TvContractCompat.WatchNextPrograms.COLUMN_INTENT_URI)
+                val aIdx = c.getColumnIndex(TvContractCompat.WatchNextPrograms.COLUMN_POSTER_ART_URI)
+                while (c.moveToNext()) {
+                    val title = if (tIdx >= 0) c.getString(tIdx) ?: continue else continue
+                    val ep = if (eIdx >= 0) c.getString(eIdx) else null
+                    val pkg = if (pIdx >= 0) c.getString(pIdx) ?: "" else ""
+                    val intentStr = if (iIdx >= 0) c.getString(iIdx) else null
+                    val posterStr = if (aIdx >= 0) c.getString(aIdx) else null
                     val appMatch = allApps.find { it.packageName == pkg }
-                    val appName = appMatch?.label ?: pkg.substringAfterLast(".").uppercase()
-
-                    items.add(
+                    val badge = appMatch?.label ?: pkg.substringAfterLast(".")
+                    list.add(
                         RecommendationItem(
                             title = title,
-                            subtitle = if (!ep.isNullOrBlank()) ep else "Continuar em $appName",
-                            appBadge = appName.uppercase(),
+                            subtitle = if (!ep.isNullOrBlank()) ep else "Continuar assistindo em $badge",
+                            appBadge = badge.uppercase(),
                             packageName = pkg,
                             deepLinkUri = intentStr?.let { Uri.parse(it) },
                             posterUri = posterStr?.let { Uri.parse(it) },
@@ -240,91 +288,159 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (_: Exception) {
         }
+        return list
+    }
 
-        val prioritySuggestions = listOf(
-            Triple("nuvio", "Continuar no Nuvio", "Séries, filmes e catálogos dublados"),
-            Triple("stremio", "Explorar no Stremio", "Filmes em 4K e lançamentos"),
-            Triple("youtube", "Em Alta no YouTube", "Vídeos, canais inscritos e lives"),
-            Triple("globo", "Ao Vivo no Globoplay", "Programação, novelas e futebol"),
-            Triple("prime", "Destaques Prime Video", "Séries originais e cinema"),
-            Triple("netflix", "Top 10 na Netflix", "Filmes e séries em destaque"),
-            Triple("max", "Catálogo HBO Max", "Séries premiadas e esportes"),
-            Triple("disney", "Estreias Disney+", "Filmes, animações e ESPN")
-        )
+    private fun loadTvPreviewChannels(): Map<String, List<RecommendationItem>> {
+        val grouped = linkedMapOf<String, MutableList<RecommendationItem>>()
+        val channelNames = mutableMapOf<Long, Pair<String, String>>()
 
-        for ((keyword, sugTitle, sugSub) in prioritySuggestions) {
-            val app = allApps.find { (it.label + it.packageName).lowercase().contains(keyword) }
-            if (app != null && items.none { it.packageName == app.packageName && it.title == sugTitle }) {
-                items.add(RecommendationItem(sugTitle, sugSub, app.label.uppercase(), app.packageName, null, null, app.icon))
-            }
-        }
-
-        if (items.size < 4) {
-            for (app in allApps.take(6)) {
-                if (items.none { it.packageName == app.packageName }) {
-                    items.add(RecommendationItem("Abrir ${app.label}", "Acesso rápido no Saibaplus TV", app.label.uppercase(), app.packageName, null, null, app.icon))
+        try {
+            val chProj = arrayOf(
+                TvContractCompat.Channels._ID,
+                TvContractCompat.Channels.COLUMN_DISPLAY_NAME,
+                TvContractCompat.Channels.COLUMN_PACKAGE_NAME
+            )
+            contentResolver.query(TvContractCompat.Channels.CONTENT_URI, chProj, null, null, null)?.use { c ->
+                val idIdx = c.getColumnIndex(TvContractCompat.Channels._ID)
+                val nameIdx = c.getColumnIndex(TvContractCompat.Channels.COLUMN_DISPLAY_NAME)
+                val pkgIdx = c.getColumnIndex(TvContractCompat.Channels.COLUMN_PACKAGE_NAME)
+                while (c.moveToNext()) {
+                    val id = if (idIdx >= 0) c.getLong(idIdx) else continue
+                    val chName = if (nameIdx >= 0) c.getString(nameIdx) ?: "" else ""
+                    val pkg = if (pkgIdx >= 0) c.getString(pkgIdx) ?: "" else ""
+                    val appLabel = allApps.find { it.packageName == pkg }?.label ?: pkg.substringAfterLast(".")
+                    val fullTitle = if (chName.isNotBlank() && !chName.equals(appLabel, true)) "$appLabel • $chName" else appLabel
+                    channelNames[id] = fullTitle to pkg
                 }
             }
-        }
 
-        recSectionTitle.text = "Continuar assistindo & Sugestões (${items.size})"
+            val progProj = arrayOf(
+                TvContractCompat.PreviewPrograms.COLUMN_CHANNEL_ID,
+                TvContractCompat.PreviewPrograms.COLUMN_TITLE,
+                TvContractCompat.PreviewPrograms.COLUMN_SHORT_DESCRIPTION,
+                TvContractCompat.PreviewPrograms.COLUMN_INTENT_URI,
+                TvContractCompat.PreviewPrograms.COLUMN_POSTER_ART_URI,
+                TvContractCompat.PreviewPrograms.COLUMN_THUMBNAIL_URI
+            )
+            contentResolver.query(TvContractCompat.PreviewPrograms.CONTENT_URI, progProj, null, null, null)?.use { c ->
+                val chIdIdx = c.getColumnIndex(TvContractCompat.PreviewPrograms.COLUMN_CHANNEL_ID)
+                val tIdx = c.getColumnIndex(TvContractCompat.PreviewPrograms.COLUMN_TITLE)
+                val dIdx = c.getColumnIndex(TvContractCompat.PreviewPrograms.COLUMN_SHORT_DESCRIPTION)
+                val iIdx = c.getColumnIndex(TvContractCompat.PreviewPrograms.COLUMN_INTENT_URI)
+                val pIdx = c.getColumnIndex(TvContractCompat.PreviewPrograms.COLUMN_POSTER_ART_URI)
+                val thIdx = c.getColumnIndex(TvContractCompat.PreviewPrograms.COLUMN_THUMBNAIL_URI)
 
-        recyclerRecommendations.adapter = RecommendationAdapter(
-            items = items,
-            onItemClick = { item ->
-                try {
-                    if (item.deepLinkUri != null) {
-                        startActivity(Intent.parseUri(item.deepLinkUri.toString(), Intent.URI_INTENT_SCHEME))
-                        return@RecommendationAdapter
+                while (c.moveToNext()) {
+                    val chId = if (chIdIdx >= 0) c.getLong(chIdIdx) else continue
+                    val info = channelNames[chId] ?: continue
+                    val title = if (tIdx >= 0) c.getString(tIdx) ?: continue else continue
+                    val desc = if (dIdx >= 0) c.getString(dIdx) ?: "" else ""
+                    val intentStr = if (iIdx >= 0) c.getString(iIdx) else null
+                    val posterStr = (if (pIdx >= 0) c.getString(pIdx) else null) ?: (if (thIdx >= 0) c.getString(thIdx) else null)
+
+                    val appMatch = allApps.find { it.packageName == info.second }
+                    val list = grouped.getOrPut(info.first) { mutableListOf() }
+                    if (list.size < 15) {
+                        list.add(
+                            RecommendationItem(
+                                title = title,
+                                                                subtitle = if (desc.isNotBlank()) desc else info.first,
+                                appBadge = (appMatch?.label ?: info.first).uppercase(),
+                                packageName = info.second,
+                                deepLinkUri = intentStr?.let { Uri.parse(it) },
+                                posterUri = posterStr?.let { Uri.parse(it) },
+                                fallbackIcon = appMatch?.icon
+                            )
+                        )
                     }
-                } catch (_: Exception) {
                 }
-                val launch = packageManager.getLeanbackLaunchIntentForPackage(item.packageName) ?: packageManager.getLaunchIntentForPackage(item.packageName)
-                launch?.let { startActivity(it) }
-            },
-            onItemFocused = { item ->
-                heroBadge.text = "SUGESTÃO • ${item.appBadge}"
-                heroTitle.text = item.title
-                heroSubtitle.text = item.subtitle
             }
-        )
+        } catch (_: Exception) {
         }
+        return grouped
+    }
 
+    private fun buildFallbackSuggestions(): List<RecommendationItem> {
+        val list = mutableListOf<RecommendationItem>()
+        val catalog = listOf(
+            Triple("nuvio", "Nuvio • Continuar & Ao Vivo", "Séries, filmes dublados e canais ao vivo"),
+            Triple("globo", "Globoplay • Assista ao Vivo", "Agora na Globo, novelas e esportes"),
+            Triple("mercado", "Mercado Play • Filmes & Séries", "Catálogo gratuito em alta definição"),
+            Triple("youtube", "YouTube • Inscrições & Em Alta", "Vídeos recomendados e transmissões"),
+            Triple("browsehere", "BrowseHere • Navegador Web", "Séries, animes e sites na TV"),
+            Triple("stremio", "Stremio • Cinema em Casa", "Estreias em 4K e lançamentos")
+        )
+        for ((key, title, sub) in catalog) {
+            val app = allApps.find { (it.label + it.packageName).lowercase().contains(key) } ?: continue
+            list.add(RecommendationItem(title, sub, app.label.uppercase(), app.packageName, null, null, app.icon))
+        }
+        return list
+    }
 
-        private fun optimizeRam() {
+    private fun loadHdmiInputs(): List<HdmiInputItem> {
+        val inputs = mutableListOf<HdmiInputItem>()
+        try {
+            val tvManager = getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
+            tvManager?.tvInputList?.forEach { info ->
+                val label = info.loadLabel(this)?.toString() ?: ""
+                if (label.contains("HDMI", true) || label.contains("AV", true) || info.type == android.media.tv.TvInputInfo.TYPE_HDMI) {
+                    inputs.add(HdmiInputItem(label.ifBlank { "HDMI" }, "Entrada Externa TCL", info.id, "🔌"))
+                }
+            }
+        } catch (_: Exception) {
+        }
+        if (inputs.isEmpty()) {
+            inputs.add(HdmiInputItem("HDMI 1", "Console / TV Box", null, "🔌"))
+            inputs.add(HdmiInputItem("HDMI 2", "Dispositivo Externo", null, "🔌"))
+            inputs.add(HdmiInputItem("HDMI 3 (eARC)", "Soundbar / Receiver", null, "🔊"))
+            inputs.add(HdmiInputItem("AV", "Entrada Composta", null, "📺"))
+        }
+        return inputs
+    }
 
+    private fun openHdmiInput(item: HdmiInputItem) {
+        try {
+            if (item.inputId != null) {
+                val uri = TvContract.buildChannelUriForPassthroughInput(item.inputId)
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+                return
+            }
+            startActivity(Intent("android.settings.INPUT_SOURCE_SETTINGS"))
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Use o botão Input do controle TCL para ${item.title}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun openRecommendation(item: RecommendationItem) {
+        try {
+            if (item.deepLinkUri != null) {
+                startActivity(Intent.parseUri(item.deepLinkUri.toString(), Intent.URI_INTENT_SCHEME))
+                return
+            }
+        } catch (_: Exception) {
+        }
+        val launch = packageManager.getLeanbackLaunchIntentForPackage(item.packageName)
+            ?: packageManager.getLaunchIntentForPackage(item.packageName)
+        launch?.let { startActivity(it) }
+    }
+
+    private fun optimizeRam() {
         val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memBefore = ActivityManager.MemoryInfo()
         am.getMemoryInfo(memBefore)
-
         am.runningAppProcesses?.forEach { proc -> proc.pkgList?.forEach { pkg -> if (pkg != packageName) am.killBackgroundProcesses(pkg) } }
         allApps.forEach { if (it.packageName != packageName) am.killBackgroundProcesses(it.packageName) }
-
         val memAfter = ActivityManager.MemoryInfo()
         am.getMemoryInfo(memAfter)
         val freedMb = (memAfter.availMem - memBefore.availMem).coerceAtLeast(0L) / (1024 * 1024)
         val availMb = memAfter.availMem / (1024 * 1024)
-
-        heroAmbientBg.setBackgroundColor(Color.parseColor("#0D3B4C"))
-        heroBadge.text = "OTIMIZAÇÃO CONCLUÍDA • RAM LIVRE: ${availMb} MB"
-        heroTitle.text = "Memória RAM Otimizada!"
-        heroSubtitle.text = if (freedMb > 0) "${freedMb} MB liberados com sucesso." else "Processos encerrados. ${availMb} MB livres."
+        updateHeroBanner("OTIMIZAÇÃO • RAM LIVRE: ${availMb} MB", "Memória RAM Otimizada!", if (freedMb > 0) "${freedMb} MB liberados." else "${availMb} MB livres.", null, "#0D3B4C")
         Toast.makeText(this, "RAM otimizada! Livre: ${availMb} MB", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun updateGrid(list: List<AppInfo>) {
-        recyclerApps.adapter = AppAdapter(
-            apps = list,
-            onAppClick = { app ->
-                val intent = packageManager.getLeanbackLaunchIntentForPackage(app.packageName) ?: packageManager.getLaunchIntentForPackage(app.packageName)
-                intent?.let { startActivity(it) }
-            },
-            onAppFocused = { app ->
-                heroBadge.text = "APLICATIVO • SAIBAPLUS TV"
-                heroTitle.text = app.label
-                heroSubtitle.text = "Pressione OK no controle remoto para abrir ${app.label}."
-            }
-        )
     }
 
     private fun loadInstalledApps(): List<AppInfo> {
@@ -339,7 +455,6 @@ class MainActivity : AppCompatActivity() {
             @Suppress("DEPRECATION")
             pm.getInstalledApplications(0)
         }
-
         for (appInfo in installedApps) {
             val pkg = appInfo.packageName
             if (pkg == packageName || appMap.containsKey(pkg)) continue
@@ -350,93 +465,131 @@ class MainActivity : AppCompatActivity() {
             val flagGame = (appInfo.flags and ApplicationInfo.FLAG_IS_GAME) != 0
             val catGame = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && appInfo.category == ApplicationInfo.CATEGORY_GAME
             val lowerName = (label + pkg).lowercase()
-
             appMap[pkg] = AppInfo(label, pkg, icon, flagGame || catGame || gameKeywords.any { lowerName.contains(it) }, sportsKeywords.any { lowerName.contains(it) })
         }
         return appMap.values.sortedBy { it.label.lowercase() }
     }
 
-    class RecommendationAdapter(
-        private val items: List<RecommendationItem>,
-        private val onItemClick: (RecommendationItem) -> Unit,
-        private val onItemFocused: (RecommendationItem) -> Unit
-    ) : RecyclerView.Adapter<RecommendationAdapter.ViewHolder>() {
-
-        class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-            val poster: ImageView = view.findViewById(R.id.recPoster)
-            val badge: TextView = view.findViewById(R.id.recBadge)
-            val title: TextView = view.findViewById(R.id.recTitle)
-            val subtitle: TextView = view.findViewById(R.id.recSubtitle)
+    inner class ChannelRowsAdapter(private val rows: List<ChannelRow>) : RecyclerView.Adapter<ChannelRowsAdapter.RowHolder>() {
+        inner class RowHolder(v: View) : RecyclerView.ViewHolder(v) {
+            val title: TextView = v.findViewById(R.id.rowTitle)
+            val recycler: RecyclerView = v.findViewById(R.id.rowRecycler)
         }
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+            RowHolder(LayoutInflater.from(parent.context).inflate(R.layout.item_channel_row, parent, false))
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-            val view = LayoutInflater.from(parent.context).inflate(R.layout.item_recommendation, parent, false)
-            return ViewHolder(view)
+        override fun onBindViewHolder(holder: RowHolder, position: Int) {
+            holder.recycler.layoutManager = LinearLayoutManager(holder.itemView.context, LinearLayoutManager.HORIZONTAL, false)
+            when (val row = rows[position]) {
+                is ChannelRow.AppsRow -> {
+                    holder.title.text = row.title
+                    holder.recycler.adapter = AppAdapter(row.apps)
+                }
+                is ChannelRow.ProgramsRow -> {
+                    holder.title.text = row.title
+                    holder.recycler.adapter = ProgramAdapter(row.items)
+                }
+                is ChannelRow.HdmiRow -> {
+                    holder.title.text = row.title
+                    holder.recycler.adapter = HdmiAdapter(row.inputs)
+                }
+            }
         }
+        override fun getItemCount() = rows.size
+    }
 
-        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+    inner class ProgramAdapter(private val items: List<RecommendationItem>) : RecyclerView.Adapter<ProgramAdapter.Holder>() {
+        inner class Holder(v: View) : RecyclerView.ViewHolder(v) {
+            val poster: ImageView = v.findViewById(R.id.recPoster)
+            val badge: TextView = v.findViewById(R.id.recBadge)
+            val title: TextView = v.findViewById(R.id.recTitle)
+            val subtitle: TextView = v.findViewById(R.id.recSubtitle)
+        }
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+            Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_recommendation, parent, false))
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
             val item = items[position]
             holder.badge.text = item.appBadge
             holder.title.text = item.title
             holder.subtitle.text = item.subtitle
-
             if (item.posterUri != null) {
-                try {
-                    holder.poster.scaleType = ImageView.ScaleType.CENTER_CROP
-                    holder.poster.setImageURI(item.posterUri)
-                } catch (_: Exception) {
-                    holder.poster.scaleType = ImageView.ScaleType.FIT_CENTER
-                    holder.poster.setImageDrawable(item.fallbackIcon)
-                }
+                holder.poster.setPadding(0, 0, 0, 0)
+                holder.poster.scaleType = ImageView.ScaleType.CENTER_CROP
+                holder.poster.load(item.posterUri) { crossfade(true) }
             } else {
+                holder.poster.setPadding(24, 24, 24, 24)
                 holder.poster.scaleType = ImageView.ScaleType.FIT_CENTER
-                holder.poster.setPadding(28, 28, 28, 28)
                 holder.poster.setImageDrawable(item.fallbackIcon)
             }
-
-            holder.itemView.setOnClickListener { onItemClick(item) }
+            holder.itemView.setOnClickListener { openRecommendation(item) }
             holder.itemView.setOnFocusChangeListener { v, hasFocus ->
-                val scale = if (hasFocus) 1.07f else 1.0f
-                v.animate().scaleX(scale).scaleY(scale).setDuration(140).start()
-                if (hasFocus) onItemFocused(item)
+                v.animate().scaleX(if (hasFocus) 1.07f else 1.0f).scaleY(if (hasFocus) 1.07f else 1.0f).setDuration(140).start()
+                if (hasFocus) {
+                    updateHeroBanner("EM DESTAQUE • ${item.appBadge}", item.title, item.subtitle, item.posterUri) { openRecommendation(item) }
+                }
             }
         }
-
         override fun getItemCount() = items.size
     }
 
-    class AppAdapter(
-        private val apps: List<AppInfo>,
-        private val onAppClick: (AppInfo) -> Unit,
-        private val onAppFocused: (AppInfo) -> Unit
-    ) : RecyclerView.Adapter<AppAdapter.ViewHolder>() {
-
-        class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-            val banner: ImageView = view.findViewById(R.id.appBanner)
-            val icon: ImageView = view.findViewById(R.id.appIcon)
-            val name: TextView = view.findViewById(R.id.appName)
+            inner class AppAdapter(private val apps: List<AppInfo>) : RecyclerView.Adapter<AppAdapter.Holder>() {
+        inner class Holder(v: View) : RecyclerView.ViewHolder(v) {
+            val banner: ImageView = v.findViewById(R.id.appBanner)
+            val icon: ImageView = v.findViewById(R.id.appIcon)
+            val name: TextView = v.findViewById(R.id.appName)
         }
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+            Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_app, parent, false))
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-            val view = LayoutInflater.from(parent.context).inflate(R.layout.item_app, parent, false)
-            return ViewHolder(view)
-        }
-
-        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        override fun onBindViewHolder(holder: Holder, position: Int) {
             val app = apps[position]
             holder.name.text = app.label
             holder.banner.visibility = View.GONE
             holder.icon.visibility = View.VISIBLE
             holder.icon.setImageDrawable(app.icon)
-
-            holder.itemView.setOnClickListener { onAppClick(app) }
+            holder.itemView.setOnClickListener {
+                val launch = packageManager.getLeanbackLaunchIntentForPackage(app.packageName)
+                    ?: packageManager.getLaunchIntentForPackage(app.packageName)
+                launch?.let { startActivity(it) }
+            }
             holder.itemView.setOnFocusChangeListener { v, hasFocus ->
-                val scale = if (hasFocus) 1.12f else 1.0f
-                v.animate().scaleX(scale).scaleY(scale).setDuration(140).start()
-                if (hasFocus) onAppFocused(app)
+                v.animate().scaleX(if (hasFocus) 1.12f else 1.0f).scaleY(if (hasFocus) 1.12f else 1.0f).setDuration(140).start()
+                if (hasFocus) {
+                    updateHeroBanner("APLICATIVO • SAIBAPLUS TV", app.label, "Pressione OK ou Assista agora para abrir ${app.label}.", null) {
+                        val launch = packageManager.getLeanbackLaunchIntentForPackage(app.packageName)
+                            ?: packageManager.getLaunchIntentForPackage(app.packageName)
+                        launch?.let { startActivity(it) }
+                    }
+                }
             }
         }
+        override fun getItemCount() = apps.size
+    }
 
-                override fun getItemCount() = apps.size
+    inner class HdmiAdapter(private val inputs: List<HdmiInputItem>) : RecyclerView.Adapter<HdmiAdapter.Holder>() {
+        inner class Holder(v: View) : RecyclerView.ViewHolder(v) {
+            val icon: TextView = v.findViewById(R.id.hdmiIcon)
+            val title: TextView = v.findViewById(R.id.hdmiTitle)
+            val subtitle: TextView = v.findViewById(R.id.hdmiSubtitle)
+        }
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+            Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_hdmi, parent, false))
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val item = inputs[position]
+            holder.icon.text = item.iconEmoji
+            holder.title.text = item.title
+            holder.subtitle.text = item.subtitle
+            holder.itemView.setOnClickListener { openHdmiInput(item) }
+            holder.itemView.setOnFocusChangeListener { v, hasFocus ->
+                v.animate().scaleX(if (hasFocus) 1.07f else 1.0f).scaleY(if (hasFocus) 1.07f else 1.0f).setDuration(140).start()
+                if (hasFocus) {
+                    updateHeroBanner("ENTRADA DE VÍDEO • TCL TV", item.title, item.subtitle, null, "#1E2430") { openHdmiInput(item) }
+                }
+            }
+        }
+        override fun getItemCount() = inputs.size
     }
 }
+                       
