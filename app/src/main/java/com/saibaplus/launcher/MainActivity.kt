@@ -181,18 +181,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-        private fun selectTab(tab: String) {
+            private fun selectTab(tab: String) {
         tabHome.isSelected = (tab == "HOME")
+        tabLive.isSelected = (tab == "LIVE")
+        tabMovies.isSelected = (tab == "MOVIES")
+        tabSeries.isSelected = (tab == "SERIES")
+        tabTvShows.isSelected = (tab == "TVSHOWS")
         tabFootball.isSelected = (tab == "FOOTBALL")
         tabGames.isSelected = (tab == "GAMES")
         tabApps.isSelected = (tab == "APPS")
 
         val rows = mutableListOf<ChannelRow>()
+        val imgBase = "https://" + "images." + "unsplash" + ".com/"
 
         when (tab) {
             "HOME" -> {
-                val junk = listOf("quick panel", "t-exhibition", "t-solo", "passive", "user center", "tcl channel", "demo", "manual")
-                val priority = listOf("nuvio", "stremio", "youtube", "globoplay", "premiere", "mercado", "browsehere", "prime", "netflix", "disney", "max")
+                val junk = listOf("quick panel", "t-exhibition", "t-solo", "passive", "user center", "tcl channel", "demo")
+                val priority = listOf("nuvio", "stremio", "youtube", "globoplay", "premiere", "mercado", "browsehere", "prime")
                 val cleanHome = allApps
                     .filterNot { app -> junk.any { (app.label + app.packageName).lowercase().contains(it) } }
                     .sortedBy { app ->
@@ -218,36 +223,153 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 rows.add(ChannelRow.HdmiRow("Entradas da TV & HDMI", loadHdmiInputs()))
-
-                featuredItems = (watchNext + tvChannels.values.flatten() + buildFallbackSuggestions()).distinctBy { it.title }
+                featuredItems = (watchNext + tvChannels.values.flatten() + buildFallbackSuggestions()).distinctBy { it.title }.take(8)
             }
-            "FOOTBALL" -> {
-                val sports = allApps.filter { it.isFootballOrMedia }
-                rows.add(ChannelRow.AppsRow("Apps de Futebol & Transmissão Ao Vivo", if (sports.isNotEmpty()) sports else allApps))
+
+            "LIVE" -> {
+                val liveShortcuts = listOf(
+                    RecommendationItem(
+                        title = "TV Aberta • Antena Digital (DTV)",
+                        subtitle = "Canais Locais HD • Sintonizador TCL",
+                        appBadge = "TV ABERTA",
+                        packageName = "com.tcl.tv",
+                        deepLinkUri = Uri.parse("content://android.media.tv/channel"),
+                        posterUri = Uri.parse("${imgBase}photo-1593784991095-a205069470b6?w=800"),
+                        fallbackIcon = null
+                    ),
+                    RecommendationItem(
+                        title = "TCL Channel • TV Grátis",
+                        subtitle = "Canais Ao Vivo Gratuitos TCL",
+                        appBadge = "TCL CHANNEL",
+                        packageName = "com.tcl.tvplus",
+                        deepLinkUri = null,
+                        posterUri = Uri.parse("${imgBase}photo-1522869635100-9f4c5e86aa37?w=800"),
+                        fallbackIcon = null
+                    ),
+                    RecommendationItem(
+                        title = "Ao Vivo no Nuvio • IPTV",
+                        subtitle = "Grade Completa de Canais Ao Vivo",
+                        appBadge = "NUVIO LIVE",
+                        packageName = "com.nuvio.tv",
+                        deepLinkUri = null,
+                        posterUri = Uri.parse("${imgBase}photo-1574375927938-d5a98e8ffe85?w=800"),
+                        fallbackIcon = null
+                    ),
+                    RecommendationItem(
+                        title = "Globoplay • Agora na TV",
+                        subtitle = "Sinal Ao Vivo Gratuito",
+                        appBadge = "AO VIVO",
+                        packageName = "com.globo.globotv",
+                        deepLinkUri = Uri.parse("https://" + "globoplay.globo" + ".com/agora-na-tv/"),
+                        posterUri = Uri.parse("${imgBase}photo-1585829365295-ab7cd400c167?w=800"),
+                        fallbackIcon = null
+                    )
+                )
+                rows.add(ChannelRow.ProgramsRow("Fontes de TV Ao Vivo", liveShortcuts))
+
                 val liveChannels = loadTvPreviewChannels().filterKeys {
                     val k = it.lowercase()
-                    k.contains("globo") || k.contains("vivo") || k.contains("sport") || k.contains("youtube") || k.contains("nuvio")
+                    k.contains("tv") || k.contains("live") || k.contains("vivo") || k.contains("globo") || k.contains("tcl")
                 }
                 for ((title, items) in liveChannels) {
                     rows.add(ChannelRow.ProgramsRow(title, items))
                 }
-                updateHeroBanner("ARENA FUTEBOL • AO VIVO", "Transmissões & Jogos do Dia", "Abra rapidamente Globoplay, Premiere, YouTube e Nuvio.", null, "#0F3D24")
-            }
-            "GAMES" -> {
-                val games = allApps.filter { it.isGame }
-                rows.add(ChannelRow.AppsRow("Jogos Instalados", if (games.isNotEmpty()) games else allApps))
-                rows.add(ChannelRow.HdmiRow("Consoles & Entradas HDMI", loadHdmiInputs()))
-                updateHeroBanner("MODO JOGO • ANDROID TV", "Central de Jogos & Consoles", "Seus jogos instalados e entradas HDMI em um só lugar.", null, "#2B194D")
-            }
-            "APPS" -> {
-                rows.add(ChannelRow.AppsRow("Todos os Aplicativos (${allApps.size})", allApps))
-                rows.add(ChannelRow.HdmiRow("Entradas da TV & HDMI", loadHdmiInputs()))
-                updateHeroBanner("BIBLIOTECA COMPLETA", "Todos os Aplicativos", "Lista completa dos aplicativos instalados na sua televisão.", null, "#1E2430")
-            }
-        }
 
-        recyclerChannels.adapter = ChannelRowsAdapter(rows)
-    }
+                updateHeroBanner(
+                    badge = "TV AO VIVO • TCL & NUVIO",
+                    title = "TV Aberta, TCL Channel & Nuvio Ao Vivo",
+                    subtitle = "Acesse rapidamente canais digitais, programação gratuita da TCL e streams ao vivo",
+                    posterUri = Uri.parse("${imgBase}photo-1593784991095-a205069470b6?w=1280"),
+                    bgColor = "#0D2B45"
+                ) { openRecommendation(liveShortcuts.first()) }
+            }
+
+            "MOVIES" -> {
+                val movieCards = listOf(
+                    RecommendationItem(
+                        title = "Catálogo de Filmes • Nuvio",
+                        subtitle = "Lançamentos & Clássicos Dublados PT-BR",
+                        appBadge = "NUVIO FILMES",
+                        packageName = "com.nuvio.tv",
+                        deepLinkUri = null,
+                        posterUri = Uri.parse("${imgBase}photo-1536440136628-849c177e76a1?w=800"),
+                        fallbackIcon = null
+                    ),
+                    RecommendationItem(
+                        title = "Filmes Grátis • Mercado Play",
+                        subtitle = "Cinema Gratuito sem Assinatura",
+                        appBadge = "GRÁTIS",
+                        packageName = "com.mercadolibre.android.tv",
+                        deepLinkUri = null,
+                        posterUri = Uri.parse("${imgBase}photo-1489599849927-2ee91cede3ba?w=800"),
+                        fallbackIcon = null
+                    ),
+                    RecommendationItem(
+                        title = "Filmes Completos • YouTube",
+                        subtitle = "Seleção Oficial Gratuita Dublada",
+                        appBadge = "YOUTUBE",
+                        packageName = "com.google.android.youtube.tv",
+                        deepLinkUri = Uri.parse("https://" + "www.youtube" + ".com/results?search_query=filmes+completos+dublados+hd"),
+                        posterUri = Uri.parse("${imgBase}photo-1440404653325-ab127d49abc1?w=800"),
+                        fallbackIcon = null
+                    )
+                )
+                rows.add(ChannelRow.ProgramsRow("Carregando Filmes em Alta...", movieCards))
+
+                updateHeroBanner(
+                    badge = "CINEMA EM CASA • 4K HDR",
+                    title = "Filmes Dublados & Lançamentos",
+                    subtitle = "Abra direto seus filmes no Nuvio, Mercado Play e plataformas instaladas",
+                    posterUri = Uri.parse("${imgBase}photo-1536440136628-849c177e76a1?w=1280"),
+                    bgColor = "#2B102F"
+                ) { openRecommendation(movieCards.first()) }
+
+                fetchOpenCatalog("movie", "com.nuvio.tv", "FILME HD") { realMovies ->
+                    val updatedRows = mutableListOf<ChannelRow>()
+                    updatedRows.add(ChannelRow.ProgramsRow("Filmes em Alta • Capas Reais", realMovies))
+                    updatedRows.add(ChannelRow.ProgramsRow("Apps de Cinema", movieCards))
+                    recyclerChannels.adapter = ChannelRowsAdapter(updatedRows)
+                    val top = realMovies.first()
+                    updateHeroBanner("FILME EM DESTAQUE • HD", top.title, top.subtitle, top.posterUri, "#2B102F") {
+                        openRecommendation(top)
+                    }
+                }
+            }
+
+            "SERIES" -> {
+                val seriesCards = listOf(
+                    RecommendationItem(
+                        title = "Séries em Alta • Nuvio",
+                        subtitle = "Temporadas Completas Dubladas",
+                        appBadge = "NUVIO SÉRIES",
+                        packageName = "com.nuvio.tv",
+                        deepLinkUri = null,
+                        posterUri = Uri.parse("${imgBase}photo-1522869635100-9f4c5e86aa37?w=800"),
+                        fallbackIcon = null
+                    ),
+                    RecommendationItem(
+                        title = "Novelas & Séries • Globoplay",
+                        subtitle = "Capítulos Completos e Originais",
+                        appBadge = "GLOBOPLAY",
+                        packageName = "com.globo.globotv",
+                        deepLinkUri = null,
+                        posterUri = Uri.parse("${imgBase}photo-1517604931442-7e0c8ed2963c?w=800"),
+                        fallbackIcon = null
+                    ),
+                    RecommendationItem(
+                        title = "Séries & Animes • Stremio",
+                        subtitle = "Catálogo Completo em Alta Definição",
+                        appBadge = "STREMIO",
+                        packageName = "com.stremio.one",
+                        deepLinkUri = null,
+                        posterUri = Uri.parse("${imgBase}photo-1578022761797-b8636ac1773c?w=800"),
+                        fallbackIcon = null
+                    )
+                )
+                rows.add(ChannelRow.ProgramsRow("Carregando Séries em Alta...", seriesCards))
+
+                updateHeroBanner(
+
 
     private fun loadWatchNextPrograms(): List<RecommendationItem> {
         val list = mutableListOf<RecommendationItem>()
