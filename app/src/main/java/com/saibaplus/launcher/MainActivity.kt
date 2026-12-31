@@ -69,6 +69,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnWatchNow: TextView
 
     private lateinit var tabHome: TextView
+        private lateinit var tabLive: TextView
+    private lateinit var tabMovies: TextView
+    private lateinit var tabSeries: TextView
+    private lateinit var tabTvShows: TextView
+
     private lateinit var tabFootball: TextView
     private lateinit var tabGames: TextView
     private lateinit var tabApps: TextView
@@ -110,6 +115,11 @@ class MainActivity : AppCompatActivity() {
         btnWatchNow = findViewById(R.id.btnWatchNow)
 
         tabHome = findViewById(R.id.tabHome)
+                tabLive = findViewById(R.id.tabLive)
+        tabMovies = findViewById(R.id.tabMovies)
+        tabSeries = findViewById(R.id.tabSeries)
+        tabTvShows = findViewById(R.id.tabTvShows)
+
         tabFootball = findViewById(R.id.tabFootball)
         tabGames = findViewById(R.id.tabGames)
         tabApps = findViewById(R.id.tabApps)
@@ -146,7 +156,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTabs() {
-        val tabs = listOf(tabHome to "HOME", tabFootball to "FOOTBALL", tabGames to "GAMES", tabApps to "APPS")
+                val tabs = listOf(
+            tabHome to "HOME",
+            tabLive to "LIVE",
+            tabMovies to "MOVIES",
+            tabSeries to "SERIES",
+            tabTvShows to "TVSHOWS",
+            tabFootball to "FOOTBALL",
+            tabGames to "GAMES",
+            tabApps to "APPS"
+        )
+
         for ((tabView, tabKey) in tabs) {
             tabView.setOnClickListener { selectTab(tabKey) }
             tabView.setOnFocusChangeListener { _, hasFocus ->
