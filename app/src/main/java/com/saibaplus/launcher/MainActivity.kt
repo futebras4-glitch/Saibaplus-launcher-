@@ -246,62 +246,67 @@ class MainActivity : AppCompatActivity() {
                 featuredItems = (watchNext + tvChannels.values.flatten() + buildFallbackSuggestions()).distinctBy { it.title }.take(8)
             }
 
-            "LIVE" -> {
+                        "LIVE" -> {
+                val tvApp = allApps.find {
+                    val s = (it.label + it.packageName).lowercase()
+                    !s.contains("globo") && (s.contains("live tv") || s.contains("tv ao vivo") || s.contains("dtv") || it.packageName == "com.tcl.tv" || it.packageName.contains("tvcenter"))
+                }
+                val tclChannelApp = allApps.find {
+                    val s = (it.label + it.packageName).lowercase()
+                    s.contains("tcl channel") || s.contains("tvplus") || s.contains("tcl.channel")
+                }
+                val nuvioApp = allApps.find {
+                    (it.label + it.packageName).lowercase().contains("nuvio")
+                }
+
                 val liveShortcuts = listOf(
                     RecommendationItem(
                         title = "TV Aberta • Antena Digital (DTV)",
                         subtitle = "Canais Locais HD • Sintonizador TCL",
                         appBadge = "TV ABERTA",
-                        packageName = "com.tcl.tv",
-                        deepLinkUri = Uri.parse("content://android.media.tv/channel"),
+                        packageName = tvApp?.packageName ?: "com.tcl.tv",
+                        deepLinkUri = null,
                         posterUri = Uri.parse("${imgBase}photo-1593784991095-a205069470b6?w=800"),
-                        fallbackIcon = null
+                        fallbackIcon = tvApp?.icon
                     ),
                     RecommendationItem(
                         title = "TCL Channel • TV Grátis",
                         subtitle = "Canais Ao Vivo Gratuitos TCL",
                         appBadge = "TCL CHANNEL",
-                        packageName = "com.tcl.tvplus",
+                        packageName = tclChannelApp?.packageName ?: "com.tcl.channel",
                         deepLinkUri = null,
                         posterUri = Uri.parse("${imgBase}photo-1522869635100-9f4c5e86aa37?w=800"),
-                        fallbackIcon = null
+                        fallbackIcon = tclChannelApp?.icon
                     ),
                     RecommendationItem(
-                        title = "Ao Vivo no Nuvio • IPTV",
-                        subtitle = "Grade Completa de Canais Ao Vivo",
-                        appBadge = "NUVIO LIVE",
-                        packageName = "com.nuvio.tv",
+                        title = "Nuvio + IPTV • Canais Ao Vivo",
+                        subtitle = "Grade Completa de TV & Esportes Ao Vivo",
+                        appBadge = "NUVIO IPTV",
+                        packageName = nuvioApp?.packageName ?: "com.nuvio.app",
                         deepLinkUri = null,
                         posterUri = Uri.parse("${imgBase}photo-1574375927938-d5a98e8ffe85?w=800"),
-                        fallbackIcon = null
-                    ),
-                    RecommendationItem(
-                        title = "Globoplay • Agora na TV",
-                        subtitle = "Sinal Ao Vivo Gratuito",
-                        appBadge = "AO VIVO",
-                        packageName = "com.globo.globotv",
-                        deepLinkUri = Uri.parse("https://" + "globoplay.globo" + ".com/agora-na-tv/"),
-                        posterUri = Uri.parse("${imgBase}photo-1585829365295-ab7cd400c167?w=800"),
-                        fallbackIcon = null
+                        fallbackIcon = nuvioApp?.icon
                     )
                 )
-                rows.add(ChannelRow.ProgramsRow("Fontes de TV Ao Vivo", liveShortcuts))
+                rows.add(ChannelRow.ProgramsRow("TV Ao Vivo • Antena, TCL Channel & Nuvio", liveShortcuts))
 
                 val liveChannels = loadTvPreviewChannels().filterKeys {
                     val k = it.lowercase()
-                    k.contains("tv") || k.contains("live") || k.contains("vivo") || k.contains("globo") || k.contains("tcl")
+                    !k.contains("globo") && (k.contains("tv") || k.contains("live") || k.contains("vivo") || k.contains("tcl") || k.contains("nuvio"))
                 }
                 for ((title, items) in liveChannels) {
                     rows.add(ChannelRow.ProgramsRow(title, items))
                 }
 
                 updateHeroBanner(
-                    badge = "TV AO VIVO • TCL & NUVIO",
-                    title = "TV Aberta, TCL Channel & Nuvio Ao Vivo",
-                    subtitle = "Acesse rapidamente canais digitais, programação gratuita da TCL e streams ao vivo",
+                    badge = "TV AO VIVO • ANTENA, TCL CHANNEL & NUVIO",
+                    title = "TV Aberta (DTV), TCL Channel & Nuvio + IPTV",
+                    subtitle = "Acesse os canais da antena, programação gratuita TCL e sua grade IPTV",
                     posterUri = Uri.parse("${imgBase}photo-1593784991095-a205069470b6?w=1280"),
                     bgColor = "#0D2B45"
                 ) { openRecommendation(liveShortcuts.first()) }
+            }
+
             }
 
             "MOVIES" -> {
@@ -753,18 +758,35 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun openRecommendation(item: RecommendationItem) {
+        private fun openRecommendation(item: RecommendationItem) {
         try {
             if (item.deepLinkUri != null) {
-                startActivity(Intent.parseUri(item.deepLinkUri.toString(), Intent.URI_INTENT_SCHEME))
+                val intent = Intent.parseUri(item.deepLinkUri.toString(), Intent.URI_INTENT_SCHEME).apply {
+                    setPackage(item.packageName)
+                }
+                startActivity(intent)
                 return
             }
         } catch (_: Exception) {
+            try {
+                if (item.deepLinkUri != null) {
+                    startActivity(Intent(Intent.ACTION_VIEW, item.deepLinkUri))
+                    return
+                }
+            } catch (_: Exception) {}
         }
         val launch = packageManager.getLeanbackLaunchIntentForPackage(item.packageName)
             ?: packageManager.getLaunchIntentForPackage(item.packageName)
-        launch?.let { startActivity(it) }
+        if (launch != null) {
+            startActivity(launch)
+        } else if (item.packageName == "com.tcl.tv") {
+            val firstTvInput = loadHdmiInputs().firstOrNull()
+            if (firstTvInput != null) openHdmiInput(firstTvInput)
+        } else {
+            Toast.makeText(this, "App não encontrado: ${item.title}", Toast.LENGTH_SHORT).show()
+        }
     }
+
 
     private fun optimizeRam() {
         val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
