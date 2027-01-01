@@ -785,7 +785,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             Toast.makeText(this, "App não encontrado: ${item.title}", Toast.LENGTH_SHORT).show()
         }
-    }
+    
 
 
     private fun optimizeRam() {
