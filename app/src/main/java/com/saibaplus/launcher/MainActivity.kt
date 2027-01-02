@@ -883,13 +883,14 @@ class MainActivity : AppCompatActivity() {
             holder.itemView.setOnClickListener { openRecommendation(item) }
             holder.itemView.setOnFocusChangeListener { v, hasFocus ->
                 v.animate().scaleX(if (hasFocus) 1.07f else 1.0f).scaleY(if (hasFocus) 1.07f else 1.0f).setDuration(140).start()
-                if (hasFocus) {
-                    updateHeroBanner("EM DESTAQUE • ${item.appBadge}", item.title, item.subtitle, item.posterUri)
+                             if (hasFocus) {
+                 updateHeroBanner("EM DESTAQUE • ${item.appBadge}", item.title, item.subtitle, item.posterUri)
+               }
+           }
+       }
+         override fun getItemCount() = items.size
+   }
 
-                }
-             }
-        override fun getItemCount() = items.size }
-    }
 
     inner class AppAdapter(private val apps: List<AppInfo>) : RecyclerView.Adapter<AppAdapter.Holder>() {
         inner class Holder(v: View) : RecyclerView.ViewHolder(v) {
