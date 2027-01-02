@@ -792,7 +792,8 @@ class MainActivity : AppCompatActivity() {
         val memAfter = ActivityManager.MemoryInfo()
         am.getMemoryInfo(memAfter)
         val availMb = memAfter.availMem / (1024 * 1024)
-        updateHeroBanner("OTIMIZAÇÃO • RAM LIVRE: ${availMb} MB", "Memória RAM Otimizada!", "Processos em segundo plano encerrados com sucesso.", "")
+        updateHeroBanner("OTIMIZAÇÃO • RAM LIVRE: ${availMb} MB", "Memória RAM Otimizada!", "Processos em segundo plano encerrados com sucesso.", null)
+
         Toast.makeText(this, "RAM otimizada! Livre: ${availMb} MB", Toast.LENGTH_SHORT).show()
     }
 
