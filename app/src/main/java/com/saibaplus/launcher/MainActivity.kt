@@ -902,7 +902,7 @@ class MainActivity : AppCompatActivity() {
             val name: TextView = v.findViewById(R.id.appName)
         }
 
-        }
+        
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
             Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_app, parent, false))
 
@@ -921,12 +921,10 @@ class MainActivity : AppCompatActivity() {
                 v.animate().scaleX(if (hasFocus) 1.12f else 1.0f).scaleY(if (hasFocus) 1.12f else 1.0f).setDuration(140).start()
                 if (hasFocus) {
                     updateHeroBanner("APLICATIVO • SAIBAPLUS TV", app.label, "Pressione OK ou Assista agora para abrir ${app.label}.", null) {
-                        val launch = packageManager.getLeanbackLaunchIntentForPackage(app.packageName)
-                            ?: packageManager.getLaunchIntentForPackage(app.packageName)
-                        launch?.let { startActivity(it) }
+                        
                     }
                 }
-            }
+        
         }
         override fun getItemCount() = apps.size
     }
