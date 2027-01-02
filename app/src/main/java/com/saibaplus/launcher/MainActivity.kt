@@ -782,17 +782,14 @@ class MainActivity : AppCompatActivity() {
         } else if (item.packageName == "com.tcl.tv") {
             val firstTvInput = loadHdmiInputs().firstOrNull()
             if (firstTvInput != null) openHdmiInput(firstTvInput)
-        } else {
+               } else {
             Toast.makeText(this, "App não encontrado: ${item.title}", Toast.LENGTH_SHORT).show()
-        }
-    
+       }
+    }
 
+ private fun optimizeRam() {
+       val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
 
-    private fun optimizeRam() 
-        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val memBefore = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(memBefore)
-        am.runningAppProcesses?.forEach { proc -> proc.pkgList?.forEach { pkg -> if (pkg != packageName) am.killBackgroundProcesses(pkg) } }
         allApps.forEach { if (it.packageName != packageName) am.killBackgroundProcesses(it.packageName) }
         val memAfter = ActivityManager.MemoryInfo()
         am.getMemoryInfo(memAfter)
