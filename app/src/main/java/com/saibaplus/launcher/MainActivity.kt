@@ -533,8 +533,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        recyclerChannels.adapter = ChannelRowsAdapter(rows)
-    }
+              recyclerChannels.adapter = ChannelRowsAdapter(rows)
+  }
 
                 
     private fun loadWatchNextPrograms(): List<RecommendationItem> {
