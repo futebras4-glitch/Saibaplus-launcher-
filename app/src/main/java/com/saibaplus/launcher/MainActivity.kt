@@ -951,7 +951,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        override fun getItemCount() = inputs.size
+                override fun getItemCount() = inputs.size
     }
 }
-                       
+
