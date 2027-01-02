@@ -884,7 +884,8 @@ class MainActivity : AppCompatActivity() {
             holder.itemView.setOnFocusChangeListener { v, hasFocus ->
                 v.animate().scaleX(if (hasFocus) 1.07f else 1.0f).scaleY(if (hasFocus) 1.07f else 1.0f).setDuration(140).start()
                 if (hasFocus) {
-                    updateHeroBanner("EM DESTAQUE • ${item.appBadge}", item.title, item.subtitle, item.posterUri) { openRecommendation(item) }
+                    updateHeroBanner("EM DESTAQUE • ${item.appBadge}", item.title, item.subtitle, item.posterUri)
+
                 }
              }
         override fun getItemCount() = items.size }
@@ -915,7 +916,8 @@ class MainActivity : AppCompatActivity() {
             holder.itemView.setOnFocusChangeListener { v, hasFocus ->
                 v.animate().scaleX(if (hasFocus) 1.12f else 1.0f).scaleY(if (hasFocus) 1.12f else 1.0f).setDuration(140).start()
                 if (hasFocus) {
-                    updateHeroBanner("APLICATIVO • SAIBAPLUS TV", app.label, "Pressione OK ou Assista agora para abrir ${app.label}.", null) {
+                    updateHeroBanner("APLICATIVO • SAIBAPLUS TV", app.label, "Pressione OK ou Assista agora para abrir.", null)
+
                         
                     }
                 }
@@ -942,11 +944,10 @@ class MainActivity : AppCompatActivity() {
             holder.itemView.setOnFocusChangeListener { v, hasFocus ->
                 v.animate().scaleX(if (hasFocus) 1.07f else 1.0f).scaleY(if (hasFocus) 1.07f else 1.0f).setDuration(140).start()
                 if (hasFocus) {
-                    updateHeroBanner("ENTRADA DE VÍDEO • TCL TV", item.title, item.subtitle, null, "#1E2430") { openHdmiInput(item) }
-                }
-            }
-        }
-                override fun getItemCount() = inputs.size
-    }
-}
+    updateHeroBanner("ENTRADA DE VÍDEO • TCL TV", item.title, item.subtitle, null)
+
+         }
+      }
+      override fun getItemCount() = inputs.size
+  }
 
