@@ -307,7 +307,7 @@ class MainActivity : AppCompatActivity() {
                 ) { openRecommendation(liveShortcuts.first()) }
             }
 
-            }
+            
 
             "MOVIES" -> {
                 val movieCards = listOf(
