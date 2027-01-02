@@ -891,16 +891,17 @@ class MainActivity : AppCompatActivity() {
                 if (hasFocus) {
                     updateHeroBanner("EM DESTAQUE • ${item.appBadge}", item.title, item.subtitle, item.posterUri) { openRecommendation(item) }
                 }
-            }
-        }
-        override fun getItemCount() = items.size
+             }
+        override fun getItemCount() = items.size }
     }
 
-            inner class AppAdapter(private val apps: List<AppInfo>) : RecyclerView.Adapter<AppAdapter.Holder>() {
+    inner class AppAdapter(private val apps: List<AppInfo>) : RecyclerView.Adapter<AppAdapter.Holder>() {
         inner class Holder(v: View) : RecyclerView.ViewHolder(v) {
             val banner: ImageView = v.findViewById(R.id.appBanner)
             val icon: ImageView = v.findViewById(R.id.appIcon)
             val name: TextView = v.findViewById(R.id.appName)
+        }
+
         }
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
             Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_app, parent, false))
