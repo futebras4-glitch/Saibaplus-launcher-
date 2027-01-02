@@ -944,11 +944,11 @@ class MainActivity : AppCompatActivity() {
             holder.itemView.setOnClickListener { openHdmiInput(item) }
             holder.itemView.setOnFocusChangeListener { v, hasFocus ->
                 v.animate().scaleX(if (hasFocus) 1.07f else 1.0f).scaleY(if (hasFocus) 1.07f else 1.0f).setDuration(140).start()
-                if (hasFocus) {
-    updateHeroBanner("ENTRADA DE VÍDEO • TCL TV", item.title, item.subtitle, null)
-
-         }
-      }
-      override fun getItemCount() = inputs.size
-  }
-
+                          if (hasFocus) {
+                  updateHeroBanner("ENTRADA DE VÍDEO • TCL TV", item.title, item.subtitle, null)
+               }
+          }
+     }
+       override fun getItemCount() = inputs.size
+ }
+ }
